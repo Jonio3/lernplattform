@@ -411,6 +411,7 @@ mark.hl{background:#ffe066;color:#1d2733;border-radius:3px;padding:0 2px}
 .plegend span{display:inline-flex;align-items:center;gap:6px}.plegend i{width:12px;height:12px;border-radius:3px;display:inline-block}
 .plegend .pb-off{background:var(--off)}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0 0}
+.kpis.k2{grid-template-columns:repeat(2,1fr)}
 .kpis a{text-decoration:none;background:var(--surface2);border-radius:10px;padding:10px 14px;font-size:.92rem}
 .kpis b{font:600 1.3rem var(--serif);margin-right:4px}.kpis span{display:block;font-size:.8rem;color:var(--muted)}
 .savebox{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;margin-top:16px;padding:16px 18px;border:2px dashed var(--ind);border-radius:12px;background:var(--ind-soft)}
@@ -437,7 +438,7 @@ mark.hl{background:#ffe066;color:#1d2733;border-radius:3px;padding:0 2px}
 .cta .c-learn.big .tag2,.cta .c-learn.big span{color:rgba(255,255,255,.9)} .cta .c-learn.big em{color:#fff}
 .theohero{background:var(--ind-strong);color:#fff;border-radius:14px;padding:22px 24px;margin-bottom:6px}
 .theohero h1{color:#fff;margin-bottom:6px}.theohero .lead{color:rgba(255,255,255,.92);margin:0}
-@media (max-width:900px){.kpis{grid-template-columns:1fr}.savebox{grid-template-columns:1fr}.sv .arrow{display:none}}
+@media (max-width:900px){.kpis,.kpis.k2{grid-template-columns:1fr}.savebox{grid-template-columns:1fr}.sv .arrow{display:none}}
 
 /* ---- Mehrere Module: allgemeine Themenfarben ---- */
 .nav .grp[class*="th-"]::before{background:var(--th)}

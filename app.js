@@ -20,6 +20,8 @@ const TYPES = {mc:"Multiple Choice", order:"Reihenfolge", match:"Zuordnen", gap:
 function load(){ try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); return Object.assign({q:{}, c:{}, w:{}, rev:{}}, s); } catch(e){ return {q:{}, c:{}, w:{}, rev:{}}; } }
 let S = {q:{}, c:{}, w:{}, rev:{}};
 let THEME = (() => { try { return localStorage.getItem(THEME_KEY) || "auto"; } catch(e){ return "auto"; } })();
+/* Mindmaps nur zeigen, wenn das Modul welche hat */
+const hasMM = () => !!((D.maps && D.maps.length) || (D.mindmap && D.mindmap.concepts && Object.keys(D.mindmap.concepts).length));
 const thc = l => "th-" + ((D.themes[l.theme] && D.themes[l.theme].c) || "ind");
 const themeKeys = () => Object.keys(D.themes);
 function activate(id){ D = REG[id]; CUR = id; IMG = D.img || {}; EXAM_DATE = new Date(D.meta.examDate + "T00:00:00"); KEY = D.meta.storageKey || ("lern_" + id); S = load(); document.title = D.meta.title + ": Lernplattform"; }
@@ -310,7 +312,7 @@ function nav(active){
     ${it("start", "start", "Start", "i-ink")}
     ${it("theorie", "theorie", "Gesamte Theorie", "i-learn")}
     ${it("heute", "heute", "Schnellcheck", "i-train")}
-    ${it("mindmap", "mindmap", "Mindmaps", "i-src")}
+    ${hasMM() ? it("mindmap", "mindmap", "Mindmaps", "i-src") : ""}
     ${themeKeys().map(k => `<div class="grp th-${D.themes[k].c}">${esc(D.themes[k].nav || D.themes[k].name)}</div><div class="sub th-${D.themes[k].c}">${D.lz.filter(l => l.theme === k).map(lzLink).join("")}</div>`).join("")}
     <div class="grp g-train">Trainieren</div>
     ${it("mix", "mix", "Eigene Übung", "i-train")}
@@ -349,8 +351,9 @@ function chrome(active){
   $(".mb-menu", bar).addEventListener("click", () => menu(!document.body.classList.contains("menu-open")));
   bn.hidden = !inMod;
   const grp = {heute:"mix", pruefen:"mix", probe:"mix", mix:"mix"}, on = grp[active] || active;
-  if (inMod) bn.innerHTML = [["start", "Start"], ["theorie", "Theorie"], ["mix", "Üben"], ["karten", "Karten"], ["mindmap", "Mindmaps"]]
-    .map(([h, t]) => `<a href="#/${h}" class="${on === h ? "on" : ""}" ${on === h ? 'aria-current="page"' : ""}>${ICO[h]}<span>${t}</span></a>`).join("");
+  if (inMod){ const bi = [["start", "Start"], ["theorie", "Theorie"], ["mix", "Üben"], ["karten", "Karten"]].concat(hasMM() ? [["mindmap", "Mindmaps"]] : []);
+    bn.style.gridTemplateColumns = "repeat(" + bi.length + ",1fr)";
+    bn.innerHTML = bi.map(([h, t]) => `<a href="#/${h}" class="${on === h ? "on" : ""}" ${on === h ? 'aria-current="page"' : ""}>${ICO[h]}<span>${t}</span></a>`).join(""); }
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape") menu(false); });
 document.addEventListener("click", e => { if (e.target.closest(".side a")) menu(false); });
@@ -377,7 +380,7 @@ function chapterCard(th, i){
         <circle class="g-bg" cx="60" cy="60" r="50"/><circle class="g-teil" cx="60" cy="60" r="50" pathLength="100" style="stroke-dashoffset:${100 - pt}"/><circle class="g-ok" cx="60" cy="60" r="50" pathLength="100" stroke="url(#gg${i})" style="stroke-dashoffset:${100 - pc}"/></svg>
         <div class="g-c"><b>${pc}<small>%</small></b><span>sicher</span></div></div>
       <div class="chap-t"><h3>${esc(T.name)}</h3><p><b>${lzSafe}</b> von ${ids.length} Lernzielen sicher · ${done} von ${b.total} Fragen bearbeitet</p>
-        <div class="chap-btns"><a class="btn small train" href="#/mix/${th}">Dieses Kapitel üben</a><a class="btn small sec" href="#/mindmap/${th}">In der Mindmap</a></div></div></div>
+        <div class="chap-btns"><a class="btn small train" href="#/mix/${th}">Dieses Kapitel üben</a>${hasMM() ? `<a class="btn small sec" href="#/mindmap/${th}">In der Mindmap</a>` : ""}</div></div></div>
     <div class="chap-lz">${ids.map(row).join("")}</div></section>`;
 }
 /* Beispielbegriffe für die Suche: aus der Mindmap oder den Karteikarten des Moduls */
@@ -411,8 +414,8 @@ P.start = (m) => {
     <section class="stand"><div class="stand-h"><div><p class="muted small" style="margin:0">Dein Lernstand</p><p class="bigpct"><b>${pc("sicher")} %</b> sicher</p></div><p class="small muted" style="max-width:40ch;margin:0">Gezählt werden alle ${pr.total} Fragen, jeweils dein letzter Versuch. «Sicher» heisst mindestens 80 % richtig.</p></div>
       <div class="pbar">${[["sicher","ok"],["teil","warn"],["nicht","bad"],["offen","off"]].map(([k, c]) => pr[k] ? `<i class="pb-${c}" style="flex:${pr[k]}" title="${pc(k)} %"></i>` : "").join("")}</div>
       <div class="plegend"><span><i class="pb-ok"></i>sicher ${pc("sicher")} %</span><span><i class="pb-warn"></i>teilweise ${pc("teil")} %</span><span><i class="pb-bad"></i>nicht gekonnt ${pc("nicht")} %</span><span><i class="pb-off"></i>noch nicht bearbeitet ${pc("offen")} %</span></div>
-      <div class="kpis"><a href="#/karten"><b>${cards.g}</b> von ${D.cards.length} Karteikarten gewusst<span>${cards.u} unsicher, ${cards.n} nicht gewusst, ${cards.neu} neu</span></a>
-        ${D.sources.length ? `<a href="#/quellen"><b>${srcDone}</b> von ${D.sources.length} Quellen bearbeitet<span>Quellenwerkstatt</span></a>` : `<a href="#/mindmap"><b>${(D.maps || []).length}</b> Mindmaps<span>Schwierige Themen einfach erklärt</span></a>`}
+      <div class="kpis${D.sources.length || hasMM() ? "" : " k2"}"><a href="#/karten"><b>${cards.g}</b> von ${D.cards.length} Karteikarten gewusst<span>${cards.u} unsicher, ${cards.n} nicht gewusst, ${cards.neu} neu</span></a>
+        ${D.sources.length ? `<a href="#/quellen"><b>${srcDone}</b> von ${D.sources.length} Quellen bearbeitet<span>Quellenwerkstatt</span></a>` : hasMM() ? `<a href="#/mindmap"><b>${(D.maps || []).length}</b> Mindmaps<span>Schwierige Themen einfach erklärt</span></a>` : ""}
         <a href="#/probe"><b>${S.probe ? fmt(S.probe.best) : "–"}</b> ${S.probe && S.probe.tot ? "von " + fmt(S.probe.tot) + " Punkten" : "Punkte"}<span>${S.probe ? `bestes Ergebnis in ${S.probe.n} Probeprüfung${S.probe.n > 1 ? "en" : ""}` : "noch keine Probeprüfung"}</span></a></div>
       <div class="savebox"><div class="save-steps">
           <div class="sv"><span class="svn">1</span><div><b>Nach dem Lernen:</b> «Fortschritt sichern» klicken, Datei aufbewahren.</div></div>
@@ -424,7 +427,7 @@ P.start = (m) => {
       ${D.sources.length ? `<a class="c-src" href="#/quellen"><span class="tag2">Quellenwerkstatt</span><b>Bild- und Textquellen</b><span>Fast die Hälfte der Prüfungspunkte.</span><em>Quellen üben</em></a>` : `<a class="c-src" href="#/karten"><span class="tag2">Karteikarten</span><b>Begriffe festigen</b><span>Was du nicht weisst, kommt bald wieder.</span><em>Karten lernen</em></a>`}
       <a class="c-ink" href="#/probe"><span class="tag2">Probeprüfung</span><b>Prüfung simulieren</b><span>Wie echt, mit Zeitlimit nach Wahl.</span><em>Prüfung simulieren</em></a></div>
     <a class="mixbanner" href="#/mix"><span class="mb-ico" aria-hidden="true"><i></i><i></i><i></i></span><span class="mb-t"><b>Eigene Übung zusammenstellen</b><span>Themen wählen, Zeit festlegen, die passenden Aufgaben kommen automatisch.</span></span><em>Zusammenstellen</em></a>
-    <a class="mixbanner mm-b" href="#/mindmap"><span class="mb-ico" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="6"/><circle cx="6" cy="8" r="4"/><circle cx="34" cy="9" r="4"/><circle cx="7" cy="32" r="4"/><circle cx="33" cy="31" r="4"/><path d="M15 16 9 11M25 16 31 12M15 24 10 29M25 24 30 28"/></svg></span><span class="mb-t"><b>Mindmaps: Schwieriges einfach erklärt</b><span>Kleine Mindmaps zeigen, was wozu führt und wie die Themen zusammenhängen.</span></span><em>Mindmaps öffnen</em></a>
+    ${hasMM() ? `<a class="mixbanner mm-b" href="#/mindmap"><span class="mb-ico" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="6"/><circle cx="6" cy="8" r="4"/><circle cx="34" cy="9" r="4"/><circle cx="7" cy="32" r="4"/><circle cx="33" cy="31" r="4"/><path d="M15 16 9 11M25 16 31 12M15 24 10 29M25 24 30 28"/></svg></span><span class="mb-t"><b>Mindmaps: Schwieriges einfach erklärt</b><span>Kleine Mindmaps zeigen, was wozu führt und wie die Themen zusammenhängen.</span></span><em>Mindmaps öffnen</em></a>` : ""}
     <h2 class="chap-title">Dein Fortschritt pro Kapitel</h2>
     <p class="small muted">Der Ring zeigt, wie viele Fragen eines Kapitels du sicher kannst. Die Balken zeigen jedes Lernziel: grün sicher, gelb teilweise, rot nicht gekonnt.</p>
     <div class="chaps">${themeKeys().map(line).join("")}</div>
@@ -466,7 +469,7 @@ P.lz = (m, id) => {
   m.className = thc(l);
   m.innerHTML = `<div class="crumb"><a href="#/start">Start</a> / ${esc(D.themes[l.theme].name)}</div>
     <div class="lzhero"><span class="badge xl">${id}</span><div><h1>${esc(l.title)}</h1><div class="ziel">${esc(l.ziel)}</div>
-      <div class="row"><a class="btn train" href="#/ueben/${id}">Lernziel trainieren: ${qs.length} Fragen</a>${cards.length ? `<a class="btn try-b" href="#/karten/${id}-alle">${cards.length} Karteikarten</a>` : ""}<a class="btn sec" href="#/mindmap/${id}">In der Mindmap</a><span class="small muted">Stand: ${stLabel[st.st]}, ${st.done} von ${st.total} bearbeitet</span></div></div></div>
+      <div class="row"><a class="btn train" href="#/ueben/${id}">Lernziel trainieren: ${qs.length} Fragen</a>${cards.length ? `<a class="btn try-b" href="#/karten/${id}-alle">${cards.length} Karteikarten</a>` : ""}${hasMM() ? `<a class="btn sec" href="#/mindmap/${id}">In der Mindmap</a>` : ""}<span class="small muted">Stand: ${stLabel[st.st]}, ${st.done} von ${st.total} bearbeitet</span></div></div></div>
     <p class="sect s-learn">Verstehen</p>
     <div class="kurz"><h2>Kurz erklärt</h2>${esc(l.kurz)}</div>
     <div class="lzmaps"></div>
@@ -572,6 +575,7 @@ const mapsFor = id => (D.maps || []).filter(mp => mp.lz.includes(id));
 
 /* ---------- Mindmap ---------- */
 P.mindmap = (m, focus) => {
+  if (!hasMM()){ location.replace("#/" + CUR + "/start"); return; }
   m.className = "wide";
   const MM = D.mindmap || {};
   const concepts = id => (MM.concepts && MM.concepts[id]) || D.cards.filter(c => c.lz === id).slice(0, 4).map(c => c.f);

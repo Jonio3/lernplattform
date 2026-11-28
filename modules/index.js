@@ -12,8 +12,7 @@ window.MODULES = [
   "subject": "Englisch",
   "subtitle": "Unit 6: Conditionals, wish / if only, Health",
   "examDate": "2026-12-01",
-  "examLabel": "Prüfung vom 1. Dezember",
-  "test": "Neu aufgebaut. Wenn dir ein Fehler auffällt oder eine richtige Antwort als falsch gilt, melde es bitte."
+  "examLabel": "Prüfung vom 1. Dezember"
  },
  {
   "id": "soz-p2",
