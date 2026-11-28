@@ -766,3 +766,20 @@ body.locked main{max-width:none;padding:0}
 .totop svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .totop:hover{border-color:var(--ink)}
 @media (max-width:900px){.totop{bottom:calc(80px + env(safe-area-inset-bottom));right:12px}}
+/* ---------- Englisch: Lückensätze und Umformungen ---------- */
+.en-s{line-height:2.4;max-width:75ch;font-size:1.04rem}
+.en-in{font:inherit;padding:3px 8px;border:0;border-bottom:2px solid var(--muted);background:var(--surface2);border-radius:4px 4px 0 0;color:var(--ink);min-width:7ch;max-width:100%}
+.en-in:focus{outline:2px solid var(--focus);outline-offset:1px}
+.en-in.right{border-color:var(--ok);background:var(--ok-soft)} .en-in.typo{border-color:var(--warn);background:var(--warn-soft)} .en-in.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.en-def{background:var(--surface2);border-left:4px solid var(--focus);padding:8px 12px;border-radius:0 8px 8px 0;font-style:italic}
+.en-orig{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;padding:10px 14px;background:var(--surface2);border-radius:8px;font-size:1.04rem}
+.en-key{font-weight:700;letter-spacing:.06em;padding:2px 10px;border:2px solid var(--ink);border-radius:6px;font-size:.92rem}
+.en-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 8px;margin:14px 0 4px;font-size:1.04rem}
+.en-line .en-in{flex:1 1 16ch;min-width:12ch}
+.en-fix{white-space:normal}
+.en-sol{margin:6px 0 0;padding-left:18px}
+.en-sol li{margin:3px 0}
+.en-sol li.typo::marker{color:var(--warn)} .en-sol li.no::marker{color:var(--bad)} .en-sol li.ok::marker{color:var(--ok)}
+.en-why{margin:8px 0 0;font-size:.94rem}
+.en-own{display:inline-block;margin-top:6px;font-size:.88rem}
+.fb .en-sol b,.fb .en-why b{display:inline}

@@ -7,6 +7,15 @@ window.LOCK = {"salt":"vfqejU2M3MBVSotFHW4wag==","iter":300000,"check":{"iv":"v4
 window.STATS = "lernplattform-bmgv";
 window.MODULES = [
  {
+  "id": "eng-u6",
+  "title": "Englisch",
+  "subject": "Englisch",
+  "subtitle": "Unit 6: Conditionals, wish / if only, Health",
+  "examDate": "2026-12-01",
+  "examLabel": "Prüfung vom 1. Dezember",
+  "test": "Neu aufgebaut. Wenn dir ein Fehler auffällt oder eine richtige Antwort als falsch gilt, melde es bitte."
+ },
+ {
   "id": "soz-p2",
   "title": "Soziologie",
   "subject": "Soziologie",

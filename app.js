@@ -13,8 +13,8 @@ const lzById = id => D.lz.find(l => l.id === id);
 const fmt = n => (Math.round(n * 2) / 2).toString().replace(".", ",");
 const TOUCH = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
 const POOLS = {nennen:"Nennen + Beispiel", paar:"Begriffspaar erklären", bestimmen:"Bestimmen", fall:"Fallbeispiel", stellung:"Stellungnahme"};
-const qLabel = q => q.gtype === "stellung" ? (q.part === "b" ? "Empfehlung entwickeln" : "Beurteilen") : q.gtype === "fall" ? "Fallbeispiel" + (q.part ? ", Teil " + q.part : "") : POOLS[q.pool] || TYPES[q.t];
-const TYPES = {mc:"Multiple Choice", order:"Reihenfolge", match:"Zuordnen", gap:"Lückentext", open:"Offene Frage", tf:"Richtig oder falsch", term:"Fachbegriffe"};
+const qLabel = q => q.gtype === "stellung" ? (q.part === "b" ? "Empfehlung entwickeln" : "Beurteilen") : q.gtype === "fall" ? "Fallbeispiel" + (q.part ? ", Teil " + q.part : "") : (D.meta.pools && D.meta.pools[q.pool]) || POOLS[q.pool] || TYPES[q.t];
+const TYPES = {mc:"Multiple Choice", order:"Reihenfolge", match:"Zuordnen", gap:"Lückentext", open:"Offene Frage", tf:"Richtig oder falsch", term:"Fachbegriffe", fill:"Lückensatz", tr:"Umformung"};
 
 /* ---------- Speicher ---------- */
 function load(){ try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); return Object.assign({q:{}, c:{}, w:{}, rev:{}}, s); } catch(e){ return {q:{}, c:{}, w:{}, rev:{}}; } }
@@ -99,6 +99,55 @@ function lev(a, b){ const m = a.length, n = b.length; if (!m) return n; if (!n) 
 function gapOk(input, answers){ const v = norm(input); if (!v) return false;
   return answers.some(a => { const t = norm(a); if (v === t) return true; if (/^\d+$/.test(t)) return false; const tol = t.length >= 10 ? 2 : t.length >= 6 ? 1 : 0; return lev(v, t) <= tol; }); }
 
+/* ---------- Englisch: freie Antworten automatisch bewerten ----------
+   Lösungen dürfen Varianten enthalten: {a|b} = a oder b, {that |} = «that» darf fehlen.
+   Kurzformen (won't, hadn't, I'd …), Gross-/Kleinschreibung und Satzzeichen spielen keine Rolle.
+   Bewertung wie bei der Lehrperson: falsches Wort oder falsche Form = 0 Punkte, Schreibfehler = ½ Punkt Abzug. */
+function enExpand(a){ const m = a.match(/\{([^{}]*)\}/); if (!m) return [a]; return m[1].split("|").flatMap(o => enExpand(a.slice(0, m.index) + o + a.slice(m.index + m[0].length))); }
+const enShow = a => a.replace(/\{([^{}]*)\}/g, (x, g) => g.split("|").find(o => o) || "").replace(/\s+/g, " ").replace(/\s([,.!?])/g, "$1").trim();
+const EN_CON = [[/\bwon't\b/g, "will not"], [/\bshan't\b/g, "shall not"], [/\bcan't\b/g, "can not"], [/\bcannot\b/g, "can not"], [/n't\b/g, " not"], [/'ll\b/g, " will"], [/'re\b/g, " are"], [/'ve\b/g, " have"], [/'m\b/g, " am"]];
+function enToks(s){ let t = " " + String(s).toLowerCase().replace(/[’‘`´]/g, "'").replace(/&/g, " and ").replace(/[^a-z0-9'\- ]/g, " ") + " ";
+  EN_CON.forEach(([re, r]) => { t = t.replace(re, r); });
+  let res = [[]];
+  t.split(/\s+/).filter(Boolean).forEach(w => { const m = w.match(/^([a-z]+)'(d|s)$/);
+    const opts = !m ? [[w]] : m[2] === "d" ? [[m[1], "would"], [m[1], "had"]] : [[m[1], "is"], [m[1], "has"], [m[1] + "s"]];
+    res = res.flatMap(r => opts.map(o => r.concat(o))).slice(0, 32); });
+  return res.map(r => r.map(w => w.replace(/['\-]/g, "").replace(/iz(e|es|ed|ing|ation|ations)$/, "is$1")).filter(Boolean)); }
+/* Bekannte Wörter: Ein bekanntes Wort an falscher Stelle ist ein Grammatik- oder Wortfehler, kein Schreibfehler. */
+const EN_WORDS = ("a an the and or but so if unless when whenever as long provided providing case only wish i you he she it we they me him her us them my your his its our their this that these those there here not no never " +
+  "be am is are was were been being have has had having do does did done will would shall should can could may might must to of in on at by for with from about up down out off over into than then now soon too very more most less well " +
+  "become became begin began begun bite bit bitten break broke broken bring brought buy bought catch caught choose chose chosen come came cut drink drank drunk drive drove driven eat ate eaten fall fell fallen feel felt find found fly flew flown " +
+  "forget forgot forgotten forgive forgave forgiven get got gotten give gave given go went gone grow grew grown hear heard hit hold held hurt keep kept know knew known lead led leave left lend lent let lie lay lain lose lost make made mean meant " +
+  "meet met pay paid put read ride rode ridden ring rang rung run ran say said see saw seen sell sold send sent set show showed shown shut sing sang sung sit sat sleep slept speak spoke spoken spend spent stand stood steal stole stolen " +
+  "swim swam swum take took taken teach taught tell told think thought throw threw thrown understand understood wake woke woken wear wore worn win won write wrote written").split(" ");
+function enKnown(){ if (D.__known) return D.__known; const k = new Set(EN_WORDS);
+  D.questions.forEach(q => { const add = s => enExpand(s).forEach(x => enToks(x).forEach(t => t.forEach(w => k.add(w))));
+    if (q.t === "fill") q.a.forEach(g => g.forEach(add)); if (q.t === "tr") q.a.forEach(add); (q.no || []).forEach(add); });
+  return (D.__known = k); }
+const EN_SUF = ["ations","ation","ions","ion","ness","ments","ment","ings","ing","ful","less","ious","ous","ive","ers","er","ists","ist","ies","ied","ed","es","ly","al","s","d","y","n"];
+function enSuf(w){ for (const s of EN_SUF) if (w.length > s.length + 2 && w.endsWith(s)) return [w.slice(0, -s.length), s]; return [w, ""]; }
+const EN_INFL = ["s", "es", "d", "ed", "ing", "n", "en", "er", "est", "ly"];
+function enTypo(x, y){ if (y.length < 4 || x.length < 3 || /\d/.test(y) || enKnown().has(x)) return false;
+  if (EN_INFL.some(s => x === y + s || y === x + s)) return false;   /* Endung zu viel oder zu wenig: Grammatikfehler (manage/managed) */
+  const [sx, ex] = enSuf(x), [sy, ey] = enSuf(y); if (ex !== ey && sx === sy) return false;   /* gleicher Stamm, andere Endung: falsche Wortform */
+  return lev(x, y) <= (y.length >= 8 ? 2 : 1); }
+function enCmp(sv, av){ if (sv.length !== av.length) return null; let t = 0;
+  for (let i = 0; i < av.length; i++){ if (sv[i] === av[i]) continue; if (enTypo(sv[i], av[i])) t++; else return null; } return t; }
+function enGrade(input, answers){ if (!String(input).trim()) return {s:0, empty:true};
+  /* fehlender Apostroph (wont, didnt, cant) = Schreibfehler */
+  let fix = 0; const inp = String(input).replace(/\b(do|does|did|wo|ca|would|could|should|had|has|have|is|are|was|were|must|need)nt\b/gi, (m, p) => { fix++; return p + "n't"; });
+  const sv = enToks(inp); let best = null;
+  answers.forEach(a => enExpand(a).forEach(x => enToks(x).forEach(av => sv.forEach(s => { const t = enCmp(s, av); if (t !== null && (!best || t < best.t)) best = {t, a:x}; }))));
+  if (!best) return {s:0}; const t = best.t + fix;
+  return {s:Math.max(0, 1 - t * 0.5), typo:t, match:best.a.replace(/\s+/g, " ").trim()}; }
+/* Bei Conditionals darf die Reihenfolge der Satzteile wechseln: «If A, B.» = «B if A.» */
+const EN_CONJ = "if|unless|provided that|provided|providing that|providing|as long as|in case";
+function enOrders(a){ const s = a.trim().replace(/[.!?]$/, ""), out = [a];
+  const m = s.match(new RegExp("^(" + EN_CONJ + ")\\s+(.+?),\\s*(.+)$", "i"));
+  if (m && !/^if only\b/i.test(s)) out.push(`${m[3]} ${m[1]} ${m[2]}`);
+  else if (!m){ const r = s.match(new RegExp("^(.+?)\\s(" + EN_CONJ + ")\\s(.+)$", "i")); if (r && !/^if only\b/i.test(s)) out.push(`${r[2]} ${r[3]}, ${r[1]}`); }
+  return out; }
+
 /* ---------- Fragen ---------- */
 function Q(q, opt){
   opt = opt || {};
@@ -175,6 +224,39 @@ function Q(q, opt){
       $$("input", ctl.el).forEach(inp => { const it = q.items[+inp.dataset.i]; const ok = gapOk(inp.value, it.a); if (ok) right++; inp.classList.add(ok ? "right" : "wrong"); inp.disabled = true;
         if (!ok) inp.insertAdjacentHTML("afterend", `<span class="solw">${esc(it.a[0])}</span>`); });
       const s = right / q.items.length; $(".out", ctl.el).innerHTML = fb(s, `${right} von ${q.items.length} Fachbegriffen richtig.`); const b = $("[data-check]", ctl.el); if (b) b.remove(); finish(s); };
+  }
+  else if (q.t === "fill" || q.t === "tr"){
+    const INP = `type="text" class="en-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"`;
+    if (q.t === "fill"){ let k = 0;
+      /* gleiche Breite für alle Lücken, damit die Feldbreite die Antwort nicht verrät */
+      const html = esc(q.s).replace(/___/g, () => { const i = k++; return `<input ${INP} data-k="${i}" size="22" ${q.s.trim() === "___" ? 'style="width:100%"' : ""} aria-label="Lücke ${i + 1}">`; });
+      ctl.el.innerHTML = head + `<p class="qtext">${esc(q.q)}</p>${q.d ? `<p class="en-def">${esc(q.d)}</p>` : ""}<div class="en-s">${html}</div>` + checkBtn() + `<div class="out"></div>`; }
+    else ctl.el.innerHTML = head + `<p class="qtext">${esc(q.q)}</p><div class="en-orig"><span>${esc(q.s)}</span>${q.key ? `<b class="en-key">${esc(q.key)}</b>` : ""}</div>
+      <div class="en-line">${q.pre ? `<span class="en-fix">${esc(q.pre)}</span>` : ""}<input ${INP} data-k="0" aria-label="Umgeformter Satz" placeholder="${q.pre || q.post ? "…" : "ganzer Satz"}">${q.post ? `<span class="en-fix">${esc(q.post)}</span>` : ""}</div>` + checkBtn() + `<div class="out"></div>`;
+    const ins = $$("input.en-in", ctl.el);
+    ins.forEach((inp, k) => inp.addEventListener("keydown", e => { if (e.key !== "Enter") return; e.preventDefault(); if (ins[k + 1]) ins[k + 1].focus(); else { const b = $("[data-check]", ctl.el); if (b) b.click(); } }));
+    const fullOf = v => { if (q.t !== "tr" || !v) return v; const vt = enToks(v)[0] || [], pre = enToks(q.pre || "")[0] || [], post = enToks(q.post || "")[0] || [];
+      const hasPre = pre.length && pre.every((w, i) => vt[i] === w), hasPost = post.length && vt.length >= post.length && post.every((w, i) => vt[vt.length - post.length + i] === w);
+      return (q.pre && !hasPre ? q.pre + " " : "") + v + (q.post && !hasPost ? " " + q.post : ""); };
+    ctl.check = () => { if (ctl.final) return;
+      const rows = ins.map((inp, k) => { const v = inp.value.trim(), sol = q.t === "tr" ? q.a : q.a[k];
+        const g = v ? enGrade(fullOf(v), q.t === "tr" ? sol.flatMap(enExpand).flatMap(enOrders) : sol) : {s:0, empty:true};
+        inp.disabled = true; inp.classList.add(g.s >= 0.999 ? "right" : g.s > 0 ? "typo" : "wrong"); return {v, g, sol}; });
+      const s = rows.reduce((a, r) => a + r.g.s, 0) / rows.length;
+      const typo = rows.some(r => r.g.typo && r.g.s > 0);
+      const line = r => { const right = enShow(r.sol[0]), also = r.sol.slice(1, 3).map(x => `«${esc(enShow(x))}»`).join(", ");
+        const cap = x => q.t === "tr" ? x.charAt(0).toUpperCase() + x.slice(1) : x;
+        if (r.g.s >= 0.999 && !r.g.typo) return `<li class="ok"><b>${esc(cap(r.g.match))}</b></li>`;
+        if (r.g.s > 0) return `<li class="typo">Schreibfehler: Du hast «${esc(r.v)}» geschrieben. Richtig geschrieben: <b>${esc(cap(r.g.match))}</b></li>`;
+        return `<li class="no">Richtig: <b>${esc(right)}</b>${also ? `<span class="muted small"> (auch richtig: ${also})</span>` : ""}${r.v ? `<br><span class="muted small">Deine Antwort: «${esc(r.v)}»</span>` : ""}</li>`; };
+      const out = $(".out", ctl.el);
+      const label = s >= 0.999 ? "Richtig." : typo && rows.every(r => r.g.s > 0) ? "Fast richtig: Schreibfehler, ½ Punkt Abzug." : s > 0 ? "Teilweise richtig." : "Nicht richtig.";
+      out.innerHTML = `<div class="fb ${s >= 0.999 ? "ok" : s > 0 ? "part" : "no"}"><b>${label}</b><ul class="en-sol">${rows.map(line).join("")}</ul>${q.why ? `<p class="en-why">${esc(q.why)}</p>` : ""}
+        ${s < 0.999 && rows.some(r => r.v) ? `<button type="button" class="link en-own" data-own>Meine Antwort ist auch richtig</button>` : ""}</div>`;
+      const own = $("[data-own]", out);
+      if (own) own.addEventListener("click", () => { ctl.score = 1; if (q.id && !opt.noRecord && S.q[q.id]){ S.q[q.id].s = 1; save(); }
+        const f = $(".fb", out); f.className = "fb ok"; $("b", f).textContent = "Als richtig gezählt."; own.remove(); opt.onChange && opt.onChange(); });
+      const b = $("[data-check]", ctl.el); if (b) b.remove(); finish(s); };
   }
   else if (q.t === "open"){
     ctl.el.innerHTML = head + (q.case && !opt.noCase ? `<div class="case"><span class="lbl">${q.gtype === "stellung" ? "Aussage" : "Fallbeispiel"}</span>${esc(q.case)}</div>` : "") + `<p class="qtext">${esc(q.q)}</p><textarea placeholder="Schreibe deine Antwort hier, in ganzen Sätzen und mit Begründung."></textarea>` +
@@ -358,7 +440,7 @@ P.start = (m) => {
 P.theorie = (m) => {
   const sec = l => `<section class="tsec ${thc(l)}" id="t${l.id}"><div class="tsec-h"><span class="badge">${l.id}</span><h2>${esc(l.title)}</h2><a class="btn train small" href="#/ueben/${l.id}">Trainieren</a></div>
     <div class="ziel">${esc(l.ziel)}</div><div class="kurz"><span class="lbl">Kurz erklärt</span>${esc(l.kurz)}</div>
-    <details class="more" open><summary><span>Kernwissen aus dem Skript</span><span class="tg"></span></summary><div class="kern">${l.kern}</div></details></section>`;
+    <details class="more" open><summary><span>${esc(D.meta.kernLabel || "Kernwissen aus dem Skript")}</span><span class="tg"></span></summary><div class="kern">${l.kern}</div></details></section>`;
   m.innerHTML = `<div class="theohero"><h1>Gesamte Theorie</h1><p class="lead">Hier kannst du alles nachlesen: alle ${D.lz.length} Lernziele mit Kurzfassung und vollständigem Kernwissen aus den Unterlagen. Suche einen Begriff oder springe direkt zu einem Lernziel.</p></div>
     <div class="tsearch"><input type="search" placeholder="Begriff suchen, ${esc(searchExamples())}" aria-label="Begriff suchen"><span class="small muted" data-hits></span></div>
     <div class="toc">${themeKeys().map(th => `<div class="toc-col th-${D.themes[th].c}"><b>${esc(D.themes[th].name)}</b>${D.lz.filter(l => l.theme === th).map(l => `<a href="#t${l.id}" data-jump><span class="badge sm">${l.id}</span>${esc(l.short)}</a>`).join("")}</div>`).join("")}</div>
@@ -388,7 +470,7 @@ P.lz = (m, id) => {
     <p class="sect s-learn">Verstehen</p>
     <div class="kurz"><h2>Kurz erklärt</h2>${esc(l.kurz)}</div>
     <div class="lzmaps"></div>
-    <details class="more" open><summary><span>Kernwissen: alles aus dem Skript zu diesem Lernziel</span><span class="tg"></span></summary><div class="kern">${l.kern}</div></details>
+    <details class="more" open><summary><span>${esc(D.meta.kernLabelLz || "Kernwissen: alles aus dem Skript zu diesem Lernziel")}</span><span class="tg"></span></summary><div class="kern">${l.kern}</div></details>
     ${(l.widgets || []).length ? `<p class="sect s-try">Ausprobieren</p>` : ""}<div class="wids"></div>
     <p class="sect s-train">Trainieren</p>
     <div class="trainbox"><div><b>Lernziel trainieren</b><p>Alle ${qs.length} Fragen zu diesem Lernziel, ohne nachzuschauen. Danach zeigt die Station auf der Startseite, wie sicher du bist.</p></div><a class="btn train big" href="#/ueben/${id}">Jetzt trainieren</a></div>
@@ -400,7 +482,7 @@ P.lz = (m, id) => {
   const quick = $(".quick", m); shuffle(qs.filter(q => q.t !== "open")).slice(0, 3).forEach((q, i) => quick.appendChild(Q(q, {num:i+1, onScore:() => nav("lz" + id)}).el));
 };
 
-P.ueben = (m, id) => { id = +id; const l = lzById(id); if (!l) return P.start(m); const qs = D.questions.filter(q => q.lz === id); const ord = {mc:0, tf:1, match:2, order:3, term:4, gap:5, open:6};
+P.ueben = (m, id) => { id = +id; const l = lzById(id); if (!l) return P.start(m); const qs = D.questions.filter(q => q.lz === id); const ord = {mc:0, tf:1, match:2, order:3, term:4, gap:5, fill:6, tr:7, open:8};
   session(m, `Lernziel ${id}: ${l.title}`, qs.slice().sort((a, b) => ord[a.t] - ord[b.t]).map(q => ({q})), `#/lz/${id}`, "lz" + id); };
 
 P.heute = (m) => {
@@ -566,7 +648,7 @@ P.mindmap = (m, focus) => {
 };
 
 /* ---------- Eigene Übung: Themen und Dauer wählen ---------- */
-const EST = {mc:1, tf:2, gap:1.5, match:2, order:2, term:1.5, open:4}, EST_CARD = 0.5;
+const EST = {mc:1, tf:2, gap:1.5, match:2, order:2, term:1.5, fill:1, tr:1.5, open:4}, EST_CARD = 0.5;
 function buildMix(lzs, min, o){
   const qs = D.questions.filter(q => lzs.includes(q.lz) && (o.open || q.t !== "open"));
   const w = q => !S.q[q.id] ? 2 : (1 - S.q[q.id].s) * 3 + (Date.now() - S.q[q.id].t > 864e5 ? 0.5 : 0) + 0.1;
@@ -666,9 +748,7 @@ P.probe = (m) => {
       <table class="tbl"><thead><tr><th>Aufgabe</th><th>Inhalt</th></tr></thead><tbody>${X.parts.map((p, i) => `<tr><td>${i + 1}. ${esc(p.t)}</td><td>${esc(p.d || "")}</td></tr>`).join("")}</tbody></table>
       ${D.meta.rules ? `<h3>Regeln wie an der Prüfung</h3><ul>${D.meta.rules.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
       <h3>So läuft es ab</h3>
-      <ol class="steps-how"><li>Arbeite ohne Unterlagen und ohne diese Lernseiten. Schreib bei offenen Fragen ganze Sätze und begründe («weil», «dadurch»).</li>
-      <li>Klicke am Ende auf «Abgeben». Die automatisch prüfbaren Aufgaben werden sofort bewertet.</li>
-      <li>Bei offenen Fragen erscheinen Musterlösung und Checkliste. Hake ehrlich ab, was du wirklich geschrieben hast, und klicke dann «Bewertung abschliessen».</li></ol>
+      <ol class="steps-how">${(X.steps || ["Arbeite ohne Unterlagen und ohne diese Lernseiten. Schreib bei offenen Fragen ganze Sätze und begründe («weil», «dadurch»).", "Klicke am Ende auf «Abgeben». Die automatisch prüfbaren Aufgaben werden sofort bewertet.", "Bei offenen Fragen erscheinen Musterlösung und Checkliste. Hake ehrlich ab, was du wirklich geschrieben hast, und klicke dann «Bewertung abschliessen»."]).map(x => `<li>${esc(x)}</li>`).join("")}</ol>
       <h3>Zeit</h3>
       <div class="row"><label for="lim" class="small">Zeitlimit</label><select id="lim" class="plain">${opts.map(o => `<option value="${o}">${o ? o + " Minuten" : "kein Limit, Zeit nur mitzählen"}</option>`).join("")}</select></div>
       <p class="small muted">Mit Limit wird nach Ablauf automatisch abgegeben. Ohne Limit siehst du am Schluss, wie lange du gebraucht hast.</p>
@@ -789,6 +869,8 @@ function solHtml(q){
     return `<p class="gapsol">${t}</p><ol class="small">${defs.map(d => `<li>${esc(d[0])}: ${esc(d[1])}</li>`).join("")}</ol>`; }
   if (q.t === "tf") return `<ul class="sol-opts">${q.items.map(it => `<li class="ok">${it.r ? "R" : "F"}: ${esc(it.s)}${it.why ? `<span class="muted small"> (${esc(it.why)})</span>` : ""}</li>`).join("")}</ul>`;
   if (q.t === "term") return `<table class="tbl">${q.items.map(it => `<tr><td>${esc(it.d)}</td><td><b>${esc(it.a[0])}</b>${it.a.length > 1 ? `<span class="muted small"> (auch: ${it.a.slice(1).map(esc).join(", ")})</span>` : ""}</td></tr>`).join("")}</table>`;
+  if (q.t === "fill"){ let k = 0; return `${q.d ? `<p class="small">${esc(q.d)}</p>` : ""}<p class="gapsol">${esc(q.s).replace(/___/g, () => { const a = q.a[k++]; return `<b>${esc(enShow(a[0]))}</b>${a.length > 1 ? `<span class="muted small"> (auch: ${a.slice(1).map(x => esc(enShow(x))).join(", ")})</span>` : ""}`; })}</p>${q.why ? `<p class="small muted">${esc(q.why)}</p>` : ""}`; }
+  if (q.t === "tr") return `<p class="small">${esc(q.s)}${q.key ? ` <b>${esc(q.key)}</b>` : ""}${q.pre || q.post ? `<br><span class="muted">Vorgabe: ${esc(q.pre || "")} … ${esc(q.post || "")}</span>` : ""}</p><ul class="sol-opts">${q.a.map(a => `<li class="ok">${esc(enShow(a))}</li>`).join("")}</ul>${q.why ? `<p class="small muted">${esc(q.why)}</p>` : ""}`;
   if (q.t === "open") return (q.case ? `<p class="small"><b>Fall:</b> ${esc(q.case)}</p>` : "") + `<div class="model"><b>Musterlösung</b>${esc(q.model)}</div><p class="small"><b>Checkliste (${q.p} P.):</b></p><ul class="small">${q.checks.map(c => `<li>${esc(c)}</li>`).join("")}</ul>${q.pit ? `<div class="pit">${esc(q.pit)}</div>` : ""}`;
   return "";
 }
@@ -819,7 +901,7 @@ P.loesungen = (m) => {
   $("[data-txt]", m).addEventListener("click", () => { const notes = items.filter(i => S.rev[i.id] && S.rev[i.id].note && S.rev[i.id].note.trim());
     const n = items.filter(i => S.rev[i.id] && S.rev[i.id].ok).length;
     const txt = `Anmerkungen zur Lernplattform ${D.meta.title} (${new Date().toLocaleDateString("de-CH")})\n${n} von ${items.length} Einträgen geprüft, ${notes.length} Anmerkungen.\n\n` + notes.map(i => `[${i.id}] ${i.label}\nAnmerkung: ${S.rev[i.id].note.trim()}\n`).join("\n");
-    const b = new Blob([txt], {type:"text/plain;charset=utf-8"}); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "anmerkungen-geschichte.txt"; document.body.appendChild(a); a.click(); a.remove(); });
+    const b = new Blob([txt], {type:"text/plain;charset=utf-8"}); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "anmerkungen-" + CUR + ".txt"; document.body.appendChild(a); a.click(); a.remove(); });
   cnt();
 };
 
