@@ -13,8 +13,106 @@ const lzById = id => D.lz.find(l => l.id === id);
 const fmt = n => (Math.round(n * 2) / 2).toString().replace(".", ",");
 const TOUCH = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
 const POOLS = {nennen:"Nennen + Beispiel", paar:"Begriffspaar erklären", bestimmen:"Bestimmen", fall:"Fallbeispiel", stellung:"Stellungnahme"};
-const qLabel = q => q.gtype === "stellung" ? (q.part === "b" ? "Empfehlung entwickeln" : "Beurteilen") : q.gtype === "fall" ? "Fallbeispiel" + (q.part ? ", Teil " + q.part : "") : (D.meta.pools && D.meta.pools[q.pool]) || POOLS[q.pool] || TYPES[q.t];
-const TYPES = {mc:"Multiple Choice", order:"Reihenfolge", match:"Zuordnen", gap:"Lückentext", open:"Offene Frage", tf:"Richtig oder falsch", term:"Fachbegriffe", fill:"Lückensatz", tr:"Umformung"};
+const qLabel = q => q.label || (q.gtype === "stellung" ? (q.part === "b" ? "Empfehlung entwickeln" : "Beurteilen") : q.gtype === "fall" ? "Fallbeispiel" + (q.part ? ", Teil " + q.part : "") : (D.meta.pools && D.meta.pools[q.pool]) || POOLS[q.pool] || (D.meta.typeNames && D.meta.typeNames[q.t]) || TYPES[q.t]);
+const TYPES = {mc:"Multiple Choice", ms:"Mehrfachauswahl", order:"Reihenfolge", match:"Zuordnen", gap:"Lückentext", open:"Offene Frage", tf:"Richtig oder falsch", term:"Fachbegriffe", fill:"Lückensatz", tr:"Umformung", seq:"DNA übersetzen"};
+
+/* ---------- Genetischer Code (Standardcode, Reihenfolge U C A G) ---------- */
+const GC_B = "UCAG", GC_AA = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG";
+const AA = {A:["Ala","Alanin"], R:["Arg","Arginin"], N:["Asn","Asparagin"], D:["Asp","Asparaginsäure"], C:["Cys","Cystein"], Q:["Gln","Glutamin"], E:["Glu","Glutaminsäure"], G:["Gly","Glycin"], H:["His","Histidin"], I:["Ile","Isoleucin"],
+  L:["Leu","Leucin"], K:["Lys","Lysin"], M:["Met","Methionin"], F:["Phe","Phenylalanin"], P:["Pro","Prolin"], S:["Ser","Serin"], T:["Thr","Threonin"], W:["Trp","Tryptophan"], Y:["Tyr","Tyrosin"], V:["Val","Valin"], "*":["Stopp","Stoppcodon"]};
+const codonAA = c => { c = String(c).toUpperCase().replace(/T/g, "U"); if (!/^[UCAG]{3}$/.test(c)) return null; return GC_AA[16 * GC_B.indexOf(c[0]) + 4 * GC_B.indexOf(c[1]) + GC_B.indexOf(c[2])]; };
+const DNA_RNA = {A:"U", T:"A", G:"C", C:"G"};
+/* mRNA aus einem DNA-Strang: Matrizenstrang (3'→5' geschrieben) wird komplementär abgeschrieben, der codierende Strang (5'→3') wird übernommen (T → U) */
+const toMrna = (s, strand) => { s = String(s).toUpperCase().replace(/[^ACGTU]/g, ""); return strand === "mrna" ? s.replace(/T/g, "U") : strand === "cod" ? s.replace(/T/g, "U") : s.split("").map(b => DNA_RNA[b] || "?").join(""); };
+const codons = r => (r.match(/.{1,3}/g) || []);
+/* Übersetzen bis zum Stoppcodon; ein unvollständiges Codon am Ende wird nicht gelesen */
+function translate(r){ const out = []; for (const c of codons(r)){ if (c.length < 3) break; const a = codonAA(c); if (!a) break; if (a === "*"){ out.push("*"); break; } out.push(a); } return out; }
+const aaName = a => (AA[a] || ["?"])[0];
+function aaParse(s){ const map = {}; Object.keys(AA).forEach(k => { map[AA[k][0].toLowerCase()] = k; map[norm(AA[k][1])] = k; }); map.stop = "*"; map.stopp = "*"; map.ende = "*";
+  return String(s).split(/[^A-Za-zÄÖÜäöüß]+/).filter(Boolean).map(t => { const k = t.toLowerCase(); return map[k] || map[norm(t)] || "?" + t; }); }
+const MUT = ["stumme Mutation", "Missense-Mutation", "Nonsense-Mutation", "Rasterschub-Mutation (Insertion)", "Rasterschub-Mutation (Deletion)", "Verlust eines Tripletts (kein Rasterschub)"];
+
+/* Code-Sonne: von innen nach aussen 1., 2., 3. Base des mRNA-Codons, aussen die Aminosäure. hl = Codon zum Hervorheben */
+function codeSun(hl){
+  hl = hl ? String(hl).toUpperCase().replace(/T/g, "U") : ""; const C = 180, R = [0, 34, 76, 120, 172];
+  const pt = (r, a) => { const t = a * Math.PI / 180; return [(C + r * Math.sin(t)).toFixed(1), (C - r * Math.cos(t)).toFixed(1)]; };
+  const sec = (r1, r2, a1, a2, cls) => { const L = a2 - a1 > 180 ? 1 : 0, p1 = pt(r2, a1), p2 = pt(r2, a2), p3 = pt(r1, a2), p4 = pt(r1, a1);
+    return `<path class="${cls}" d="M${p1}A${r2},${r2} 0 ${L} 1 ${p2}${r1 ? `L${p3}A${r1},${r1} 0 ${L} 0 ${p4}` : `L${C},${C}`}Z"/>`; };
+  const txt = (r, a, t, cls, rot) => { const [x, y] = pt(r, a); let tr = "";
+    if (rot){ const d = a % 360 < 180 ? a - 90 : a + 90; tr = ` transform="rotate(${d.toFixed(1)} ${x} ${y})"`; }
+    return `<text x="${x}" y="${y}" class="${cls}"${tr}>${t}</text>`; };
+  let s = "", t = "";
+  for (let i = 0; i < 4; i++){ const b1 = GC_B[i], a1 = i * 90;
+    s += sec(R[0], R[1], a1, a1 + 90, `b-${b1}${hl[0] === b1 ? " hl" : ""}`); t += txt(20, a1 + 45, b1, "l1");
+    for (let j = 0; j < 4; j++){ const b2 = GC_B[j], a2 = a1 + j * 22.5, on2 = hl[0] === b1 && hl[1] === b2;
+      s += sec(R[1], R[2], a2, a2 + 22.5, `b-${b2}${on2 ? " hl" : ""}`); t += txt(56, a2 + 11.25, b2, "l2");
+      let g = 0;
+      for (let k = 0; k < 4; k++){ const b3 = GC_B[k], a3 = a2 + k * 5.625, on3 = on2 && hl[2] === b3;
+        s += sec(R[2], R[3], a3, a3 + 5.625, `b-${b3}${on3 ? " hl" : ""}`); t += txt(100, a3 + 2.8125, b3, "l3");
+        const aa = GC_AA[16 * i + 4 * j + k], nxt = k < 3 ? GC_AA[16 * i + 4 * j + k + 1] : null;
+        if (aa !== nxt){ const g1 = a2 + g * 5.625, g2 = a3 + 5.625, onA = on2 && GC_B.indexOf(hl[2]) >= g && GC_B.indexOf(hl[2]) <= k;
+          s += sec(R[3], R[4], g1, g2, `aa${aa === "*" ? " stop" : aa === "M" ? " start" : ""}${onA ? " hl" : ""}`); t += txt(146, (g1 + g2) / 2, aa === "*" ? "Stopp" : aaName(aa), "l4", true); g = k + 1; } } } }
+  return `<svg class="csun" viewBox="0 0 360 360" role="img" aria-label="Code-Sonne">${s}${t}<circle cx="${C}" cy="${C}" r="${R[4]}" class="rim"/></svg>`;
+}
+
+/* ---------- Zeichnungen: Zellteilung im Modell mit 2n = 4 (rot = von der Mutter, blau = vom Vater) ---------- */
+const PHZ = (() => {
+  const LL = 38, LS = 22, Mo = "m", Va = "v";
+  const arm = (x1, y1, x2, y2, c) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="ct c-${c}"/>`;
+  /* Chromosom aus zwei Schwesterchromatiden; a, b = [Farbe oberer Arm, Farbe unterer Arm] */
+  const X = (x, y, len, a, b, rot) => { const h = len / 2;
+    return `<g${rot ? ` transform="rotate(${rot} ${x} ${y})"` : ""}>${arm(x - 5, y - h, x - 1.6, y, a[0])}${arm(x - 1.6, y, x - 5, y + h, a[1])}${arm(x + 5, y - h, x + 1.6, y, b[0])}${arm(x + 1.6, y, x + 5, y + h, b[1])}<circle cx="${x}" cy="${y}" r="2.6" class="cen"/></g>`; };
+  /* einzelne Chromatide; dir −1 = wandert nach links, 1 = nach rechts, 0 = liegt im Kern */
+  const I = (x, y, len, a, dir) => { const h = len / 2, d = dir ? -dir * 8 : 0; return `${arm(x + d, y - h, x, y, a[0])}${arm(x, y, x + d, y + h, a[1])}<circle cx="${x}" cy="${y}" r="2" class="cen"/>`; };
+  const cell = (cx, cy, rx, ry) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" class="cell"/>`;
+  const peanut = (x1, x2, cy, w, h) => { const m = (x1 + x2) / 2; return `<path class="cell" d="M${m} ${cy - h * .55}C${m - 30} ${cy - h * 1.05} ${x1 - w} ${cy - h} ${x1 - w} ${cy}C${x1 - w} ${cy + h} ${m - 30} ${cy + h * 1.05} ${m} ${cy + h * .55}C${m + 30} ${cy + h * 1.05} ${x2 + w} ${cy + h} ${x2 + w} ${cy}C${x2 + w} ${cy - h} ${m + 30} ${cy - h * 1.05} ${m} ${cy - h * .55}Z"/>`; };
+  const nuc = (cx, cy, r, dash) => `<circle cx="${cx}" cy="${cy}" r="${r}" class="nuc${dash ? " dash" : ""}"/>`;
+  const sp = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="sp"/>`;
+  const ctr = (x, y) => `<g class="ctr"><rect x="${x - 5}" y="${y - 2}" width="10" height="4" rx="1"/><rect x="${x - 2}" y="${y - 5}" width="4" height="10" rx="1"/></g>`;
+  const chromatin = (cx, cy, k) => { const c = [Mo, Va, Mo, Va]; let s = ""; for (let i = 0; i < 4; i++){ const x = cx - 18 + i * 12 * k, y = cy - 14 + (i % 2) * 10;
+    s += `<path class="chr c-${c[i]}" d="M${x} ${y}q6 -8 12 0t12 0t12 0q4 8 -4 14t-12 4"/>`; } return s; };
+  const fan = (px, py, pts) => pts.map(([x, y]) => sp(px, py, x, y)).join("") + ctr(px, py);
+  const W = (inner) => `<svg class="phz" viewBox="0 0 400 240" role="img">${inner}</svg>`;
+  const MM = [Mo, Mo], VV = [Va, Va], MV = [Mo, Va], VM = [Va, Mo];
+  const rows = [52, 98, 142, 188];
+  const mi = [
+    () => W(cell(200, 120, 168, 106) + nuc(200, 120, 62) + chromatin(195, 120, 1) + ctr(200, 40)),
+    () => W(cell(200, 120, 168, 106) + nuc(200, 120, 70, true) + sp(118, 70, 282, 172) + sp(118, 70, 270, 186) + ctr(118, 70) + ctr(282, 172) + X(172, 96, LL, MM, MM, -20) + X(232, 104, LL, VV, VV, 25) + X(180, 152, LS, MM, MM, 40) + X(226, 146, LS, VV, VV, -15)),
+    () => W(cell(200, 120, 168, 106) + fan(52, 120, rows.map(y => [195, y])) + fan(348, 120, rows.map(y => [205, y])) + X(200, rows[0], LL, MM, MM) + X(200, rows[1], LS, VV, VV) + X(200, rows[2], LL, VV, VV) + X(200, rows[3], LS, MM, MM)),
+    () => W(cell(200, 120, 172, 104) + fan(48, 120, rows.map(y => [140, y])) + fan(352, 120, rows.map(y => [260, y])) + sp(110, 120, 290, 120) + [[LL, MM], [LS, VV], [LL, VV], [LS, MM]].map(([l, c], k) => I(140, rows[k], l, c, -1) + I(260, rows[k], l, c, 1)).join("")),
+    () => W(peanut(110, 290, 120, 85, 100) + nuc(110, 120, 52, true) + nuc(290, 120, 52, true) + [[LL, MM, -22], [LS, VV, -7], [LL, VV, 8], [LS, MM, 23]].map(([l, c, d]) => I(110 + d, 120, l, c, 0) + I(290 + d, 120, l, c, 0)).join("")),
+    () => W(cell(105, 120, 95, 98) + cell(295, 120, 95, 98) + nuc(105, 120, 46) + nuc(295, 120, 46) + chromatin(101, 120, .8) + chromatin(291, 120, .8))
+  ];
+  const me = [
+    () => W(cell(200, 120, 168, 106) + nuc(200, 120, 72, true) + X(186, 98, LL, MM, MV, -8) + X(203, 98, LL, VM, VV, -8) + X(190, 156, LS, MM, MM, 12) + X(206, 156, LS, VV, VV, 12)),
+    () => W(cell(200, 120, 168, 106) + fan(52, 120, [[183, 85], [183, 158]]) + fan(348, 120, [[217, 85], [217, 158]]) + X(188, 85, LL, MM, MV) + X(212, 85, LL, VM, VV) + X(188, 158, LS, VV, VV) + X(212, 158, LS, MM, MM)),
+    () => W(cell(200, 120, 172, 104) + fan(48, 120, [[115, 85], [115, 158]]) + fan(352, 120, [[285, 85], [285, 158]]) + X(120, 85, LL, MM, MV) + X(280, 85, LL, VM, VV) + X(120, 158, LS, VV, VV) + X(280, 158, LS, MM, MM)),
+    () => W(peanut(110, 290, 120, 85, 100) + X(110, 95, LL, MM, MV) + X(110, 155, LS, VV, VV) + X(290, 95, LL, VM, VV) + X(290, 155, LS, MM, MM)),
+    () => W(cell(105, 120, 92, 92) + cell(295, 120, 92, 92) + fan(30, 120, [[100, 92], [100, 152]]) + fan(180, 120, [[110, 92], [110, 152]]) + fan(220, 120, [[290, 92], [290, 152]]) + fan(370, 120, [[300, 92], [300, 152]]) +
+      X(105, 92, LL, MM, MV) + X(105, 152, LS, VV, VV) + X(295, 92, LL, VM, VV) + X(295, 152, LS, MM, MM)),
+    () => W(cell(105, 120, 96, 92) + cell(295, 120, 96, 92) + fan(26, 120, [[78, 92], [78, 152]]) + fan(184, 120, [[132, 92], [132, 152]]) + fan(216, 120, [[268, 92], [268, 152]]) + fan(374, 120, [[322, 92], [322, 152]]) +
+      I(78, 92, LL, MM, -1) + I(132, 92, LL, MV, 1) + I(78, 152, LS, VV, -1) + I(132, 152, LS, VV, 1) + I(268, 92, LL, VM, -1) + I(322, 92, LL, VV, 1) + I(268, 152, LS, MM, -1) + I(322, 152, LS, MM, 1)),
+    () => W([[52, MM, VV], [148, MV, VV], [252, VM, MM], [348, VV, MM]].map(([x, a, b]) => cell(x, 120, 44, 50) + nuc(x, 120, 30) + I(x - 8, 120, LL, a, 0) + I(x + 9, 122, LS, b, 0)).join(""))
+  ];
+  return {mi, me};
+})();
+const PH_TXT = {
+  mi:[["Interphase", "Die Chromosomen sind entspiralisiert und im Kern nicht als einzelne Fäden sichtbar. In der S-Phase wird die DNA verdoppelt (Replikation): Danach besteht jedes Chromosom aus zwei identischen Schwesterchromatiden.", "4 (G1: je 1 Chromatide, nach der S-Phase: je 2)", "2n"],
+    ["Prophase", "Die Chromosomen spiralisieren sich, werden kürzer und dicker und damit sichtbar. Jedes besteht aus zwei Chromatiden, die am Centromer zusammenhängen. Die Kernhülle löst sich auf, die Zentriolen wandern zu den Zellpolen und bilden den Spindelapparat.", "4, je 2 Chromatiden", "2n"],
+    ["Metaphase", "Die Chromosomen sind maximal verkürzt und ordnen sich in der Äquatorialebene (Mitte der Zelle) an. Die Spindelfasern setzen von beiden Polen am Centromer an.", "4, je 2 Chromatiden", "2n"],
+    ["Anaphase", "Die Schwesterchromatiden jedes Chromosoms werden getrennt und zu den entgegengesetzten Polen gezogen. Jeder Pol bekommt von jedem Chromosom genau eine Chromatide. Die Anaphase ist die kürzeste Phase.", "je Pol 4 Chromatiden (jetzt je eigene Chromosomen)", "je Pol 2n"],
+    ["Telophase", "An den Polen entspiralisieren sich die Chromosomen wieder, um jede Gruppe bildet sich eine neue Kernhülle. Die Zelle beginnt sich einzuschnüren.", "2 Kerne mit je 4, je 1 Chromatide", "2n"],
+    ["Zytokinese: Ergebnis", "Das Zytoplasma wird geteilt (Zytokinese). Es entstehen zwei Tochterzellen mit dem vollständigen, identischen Chromosomensatz. Danach folgt wieder eine Interphase.", "2 Zellen mit je 4, je 1 Chromatide", "2n, genetisch identisch"]],
+  me:[["Prophase I", "Die Chromosomen (schon verdoppelt, je 2 Chromatiden) werden sichtbar. Die homologen Chromosomen von Mutter und Vater lagern sich paarweise zusammen: Es entstehen Tetraden aus vier Chromatiden. An Überkreuzungsstellen (Chiasmata) tauschen Nicht-Schwesterchromatiden Stücke aus: Crossing-over.", "4 (2 homologe Paare), je 2 Chromatiden", "2n"],
+    ["Metaphase I", "Die homologen Paare ordnen sich in der Äquatorialebene an. Welches Chromosom eines Paares nach links oder rechts schaut, ist Zufall und für jedes Paar unabhängig.", "4, je 2 Chromatiden", "2n"],
+    ["Anaphase I", "Die homologen Chromosomen werden getrennt. Anders als bei der Mitose bleiben die Chromatiden zusammen: Jeder Pol erhält von jedem Paar ein ganzes Chromosom mit zwei Chromatiden.", "je Pol 2, je 2 Chromatiden", "je Pol n"],
+    ["Telophase I", "Zwei Tochterzellen entstehen. Jede hat nur noch den halben (haploiden) Chromosomensatz, die Chromosomen bestehen aber noch aus zwei Chromatiden. Danach folgt eine kurze Pause (Interkinese) ohne DNA-Verdopplung.", "2 Zellen mit je 2, je 2 Chromatiden", "n"],
+    ["Metaphase II", "Die 2. Reifeteilung läuft ab wie eine Mitose. In beiden Zellen ordnen sich die Chromosomen in der Äquatorialebene an.", "2 Zellen mit je 2, je 2 Chromatiden", "n"],
+    ["Anaphase II", "Die Schwesterchromatiden werden getrennt und zu den Polen gezogen. Wegen des Crossing-overs sind sie nicht mehr ganz gleich.", "je Pol 2 Chromatiden", "n"],
+    ["Ergebnis", "Aus einer Zelle sind vier haploide Keimzellen entstanden. Ihre Chromosomen bestehen aus je einer Chromatide. Durch die zufällige Verteilung und das Crossing-over sind alle vier genetisch verschieden.", "4 Zellen mit je 2, je 1 Chromatide", "n, genetisch verschieden"]]
+};
+function figHtml(k){ const m = String(k).match(/^(mi|me):(\d+)$/); if (m) return PHZ[m[1]][+m[2]]();
+  if (k === "sun") return codeSun(); return (D.figs && D.figs[k]) || ""; }
 
 /* ---------- Speicher ---------- */
 function load(){ try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); return Object.assign({q:{}, c:{}, w:{}, rev:{}}, s); } catch(e){ return {q:{}, c:{}, w:{}, rev:{}}; } }
@@ -99,7 +197,7 @@ function norm(s){ return String(s).toLowerCase().replace(/ä/g,"ae").replace(/ö
 function lev(a, b){ const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let p = Array.from({length:n+1}, (_, j) => j);
   for (let i = 1; i <= m; i++){ const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j-1] + 1, p[j-1] + (a[i-1] === b[j-1] ? 0 : 1)); p = c; } return p[n]; }
 function gapOk(input, answers){ const v = norm(input); if (!v) return false;
-  return answers.some(a => { const t = norm(a); if (v === t) return true; if (/^\d+$/.test(t)) return false; const tol = t.length >= 10 ? 2 : t.length >= 6 ? 1 : 0; return lev(v, t) <= tol; }); }
+  return answers.some(a => { const t = norm(a); if (v === t) return true; if (/^\d+$/.test(t) || /^[ACGTUXY\s]+$/.test(String(a))) return false; const tol = t.length >= 10 ? 2 : t.length >= 6 ? 1 : 0; return lev(v, t) <= tol; }); }
 
 /* ---------- Englisch: freie Antworten automatisch bewerten ----------
    Lösungen dürfen Varianten enthalten: {a|b} = a oder b, {that |} = «that» darf fehlen.
@@ -156,7 +254,7 @@ function Q(q, opt){
   const ctl = {q, score:null, final:false, el:document.createElement("div")};
   ctl.el.className = "q q-" + q.t;
   const finish = s => { ctl.score = s; if (!ctl.final){ ctl.final = true; if (!opt.noRecord && q.id) rec(q.id, s); } opt.onScore && opt.onScore(s, ctl); };
-  const head = `<div class="qh"><span class="qtype">${opt.num ? opt.num + ". " : ""}${qLabel(q)}${q.p ? " (" + q.p + " P.)" : ""}</span>${opt.lzTag && q.lz ? `<a class="qtype" href="#/lz/${q.lz}">Lernziel ${q.lz}</a>` : ""}</div>`;
+  const head = `<div class="qh"><span class="qtype">${opt.num ? opt.num + ". " : ""}${qLabel(q)}${q.p ? " (" + fmt(q.p) + " P.)" : ""}</span>${opt.lzTag && q.lz ? `<a class="qtype" href="#/lz/${q.lz}">Lernziel ${q.lz}</a>` : ""}</div>` + (q.fig ? `<figure class="qfig">${figHtml(q.fig)}</figure>` : "");
   const fb = (s, why) => { const cls = s >= 0.999 ? "ok" : s > 0 ? "part" : "no"; const t = s >= 0.999 ? "Richtig." : s > 0 ? "Teilweise richtig." : "Nicht richtig.";
     return `<div class="fb ${cls}"><b>${t}</b>${why ? esc(why) : ""}</div>`; };
   const checkBtn = () => opt.exam ? "" : `<div class="actions"><button class="btn" data-check>Prüfen</button></div>`;
@@ -170,6 +268,46 @@ function Q(q, opt){
         if (q.a.includes(v)) l.classList.add(c ? "right" : "missed"); else if (c) l.classList.add("wrong"); });
       $(".out", ctl.el).innerHTML = fb(ok ? 1 : 0, (q.a.length > 1 && D.meta.mc !== "single" ? "Richtig sind zwei Antworten. " : "") + (q.why || ""));
       const b = $("[data-check]", ctl.el); if (b) b.remove(); finish(ok ? 1 : 0); };
+  }
+  else if (q.t === "ms"){
+    /* Mehrfachauswahl wie in Classtime: Jede Aussage ist richtig oder falsch beurteilt. Punkte = (richtig beurteilt − falsch beurteilt) / Anzahl, nie unter 0 */
+    const order = shuffle(q.o.map((t, i) => ({t, i})));
+    ctl.el.innerHTML = head + `<p class="qtext">${esc(q.q)}</p><p class="hint">${q.half ? "Die Hälfte der Antworten ist richtig. " : "Mehrere Antworten sind richtig. "}Kreuze alle richtigen an. Jede falsch beurteilte Antwort zieht Punkte ab.</p><div class="opts">${order.map((o, k) => `<label class="opt"><input type="checkbox" value="${o.i}"><span class="lt">${String.fromCharCode(65 + k)}</span><span>${esc(o.t)}</span></label>`).join("")}</div>` + checkBtn() + `<div class="out"></div>`;
+    ctl.check = () => { if (ctl.final) return; let r = 0;
+      $$(".opt", ctl.el).forEach(l => { const inp = $("input", l), v = +inp.value, c = inp.checked, ok = q.a.includes(v); inp.disabled = true; if (c === ok) r++;
+        if (ok) l.classList.add(c ? "right" : "missed"); else if (c) l.classList.add("wrong"); });
+      const n = q.o.length, s = Math.max(0, (r - (n - r)) / n);
+      $(".out", ctl.el).innerHTML = fb(s, `${r} von ${n} Antworten richtig beurteilt. ` + (q.why || ""));
+      const b = $("[data-check]", ctl.el); if (b) b.remove(); finish(s); };
+  }
+  else if (q.t === "seq"){
+    /* DNA → mRNA → Aminosäuren, optional mit Mutationstyp. q.dna, q.strand ("tmpl" = Matrizenstrang 3'→5', "cod" = codierender Strang 5'→3', "mrna"), q.ask, q.wt (Wildtyp), q.typ */
+    const ask = q.ask || ["mrna", "aa"], rna = toMrna(q.dna, q.strand), prot = translate(rna);
+    const strandHtml = (s, st) => { const lbl = st === "mrna" ? ["mRNA", "5'", "3'"] : st === "cod" ? ["DNA, codierender Strang", "5'", "3'"] : ["DNA-Matrizenstrang", "3'", "5'"];
+      return `<div class="strand ${st === "mrna" ? "rna" : "dna"}"><span class="sl">${lbl[0]}</span><span class="se">${lbl[1]}</span><code>${codons(String(s).toUpperCase().replace(/[^ACGTU]/g, "")).map(c => `<i>${c}</i>`).join("")}</code><span class="se">${lbl[2]}</span></div>`; };
+    const wtRna = q.wt ? toMrna(q.wt, q.strand) : null;
+    ctl.el.innerHTML = head + `<p class="qtext">${esc(q.q)}</p>
+      ${q.wt ? `<div class="seqbox"><p class="small muted">Ursprüngliche Sequenz (Wildtyp)${q.wtShow !== false ? `, ergibt ${translate(wtRna).map(aaName).join("–")}` : ""}:</p>${strandHtml(q.wt, q.strand)}<p class="small muted">Veränderte Sequenz:</p>${strandHtml(q.dna, q.strand)}</div>` : `<div class="seqbox">${strandHtml(q.dna, q.strand)}</div>`}
+      ${ask.includes("aa") ? `<p class="hint">Aminosäuren mit dem Kürzel aus der Code-Sonne (Met, Lys …), getrennt durch Bindestrich oder Leerschlag. Beim Stoppcodon hörst du auf.</p>` : ""}
+      <div class="seqin">${ask.includes("mrna") ? `<label><span>mRNA (5' → 3')</span><input type="text" data-f="mrna" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AUG …"></label>` : ""}
+      ${ask.includes("aa") ? `<label><span>Aminosäuren</span><input type="text" data-f="aa" autocomplete="off" spellcheck="false" placeholder="z. B. Met-Lys-…"></label>` : ""}
+      ${ask.includes("typ") ? `<label><span>Art der Mutation</span><select data-f="typ"><option value="">Bitte wählen</option>${MUT.map(t => `<option>${esc(t)}</option>`).join("")}</select></label>` : ""}</div>
+      ${opt.exam && D.meta.sunInExam === false ? "" : `<details class="sunhelp"><summary>Code-Sonne zeigen</summary><div class="sunwrap">${codeSun()}</div></details>`}` + checkBtn() + `<div class="out"></div>`;
+    ctl.check = () => { if (ctl.final) return; const parts = []; let hintT = false;
+      const fi = f => $(`[data-f="${f}"]`, ctl.el);
+      if (ask.includes("mrna")){ const v = fi("mrna").value.toUpperCase().replace(/[^A-Z]/g, ""); if (/T/.test(v)) hintT = true;
+        const exp = codons(rna), got = codons(v); const right = exp.filter((c, k) => got[k] === c).length; const s = exp.length ? right / Math.max(exp.length, got.length) : 0;
+        fi("mrna").classList.add(s >= 0.999 ? "right" : "wrong"); parts.push({s, html:`<li class="${s >= 0.999 ? "ok" : "no"}"><b>mRNA:</b> <code class="cod">${exp.map((c, k) => `<i class="${got[k] === c ? "" : "x"}">${c}</i>`).join("")}</code>${s < 0.999 ? ` <span class="muted small">(${right} von ${exp.length} Codons richtig)</span>` : ""}</li>`}); }
+      if (ask.includes("aa")){ const got = aaParse(fi("aa").value).filter(a => a !== "*"), exp = prot.filter(a => a !== "*");
+        const right = exp.filter((a, k) => got[k] === a).length; const s = exp.length ? right / Math.max(exp.length, got.length) : 0;
+        fi("aa").classList.add(s >= 0.999 ? "right" : "wrong"); parts.push({s, html:`<li class="${s >= 0.999 ? "ok" : "no"}"><b>Aminosäuren:</b> ${exp.map(aaName).join("–")}${prot[prot.length - 1] === "*" ? " (dann Stopp)" : " … (kein Stoppcodon im Abschnitt)"}</li>`}); }
+      if (ask.includes("typ")){ const v = fi("typ").value, acc = [].concat(q.typ), s = acc.includes(v) ? 1 : 0; fi("typ").classList.add(s ? "right" : "wrong");
+        parts.push({s, html:`<li class="${s ? "ok" : "no"}"><b>Art der Mutation:</b> ${esc(acc[0])}</li>`}); }
+      $$("input, select", $(".seqin", ctl.el)).forEach(x => x.disabled = true);
+      const s = parts.reduce((a, p) => a + p.s, 0) / parts.length;
+      $(".out", ctl.el).innerHTML = fb(s, "") + `<ul class="seqsol">${parts.map(p => p.html).join("")}</ul>${hintT ? `<p class="pit"><b>Achtung:</b> In der RNA gibt es kein T. Statt Thymin steht Uracil (U).</p>` : ""}${q.why ? `<p class="small">${esc(q.why)}</p>` : ""}`;
+      const b = $("[data-check]", ctl.el); if (b) b.remove(); finish(s); };
+    $$("input", ctl.el).forEach(inp => inp.addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); const all = $$(".seqin input, .seqin select", ctl.el), k = all.indexOf(inp); if (all[k + 1]) all[k + 1].focus(); else { const b = $("[data-check]", ctl.el); if (b) b.click(); } } }));
   }
   else if (q.t === "order"){
     let cur = shuffle(q.items.map((t, i) => ({t, i}))); if (cur.every((c, k) => c.i === k)) cur.reverse();
@@ -190,7 +328,7 @@ function Q(q, opt){
       $(".out", ctl.el).innerHTML = fb(s, `${right} von ${cur.length} an der richtigen Stelle. ` + (q.why || "")); const b = $("[data-check]", ctl.el); if (b) b.remove(); finish(s); };
   }
   else if (q.t === "match"){
-    const rights = shuffle(q.pairs.map(p => p[1]));
+    const rights = shuffle([...new Set(q.pairs.map(p => p[1]))]);
     ctl.el.innerHTML = head + `<p class="qtext">${esc(q.q)}</p><div class="mtab">${q.pairs.map((p, k) => `<div class="l">${esc(p[0])}</div><div><select data-k="${k}"><option value="">Bitte wählen</option>${rights.map(r => `<option>${esc(r)}</option>`).join("")}</select></div>`).join("")}</div>` + checkBtn() + `<div class="out"></div>`;
     ctl.check = () => { if (ctl.final) return; let right = 0;
       $$("select", ctl.el).forEach(s => { const p = q.pairs[+s.dataset.k]; const ok = s.value === p[1]; if (ok) right++; s.classList.add(ok ? "right" : "wrong"); s.disabled = true;
@@ -198,12 +336,17 @@ function Q(q, opt){
       const s = right / q.pairs.length; $(".out", ctl.el).innerHTML = fb(s, `${right} von ${q.pairs.length} richtig zugeordnet.`); const b = $("[data-check]", ctl.el); if (b) b.remove(); finish(s); };
   }
   else if (q.t === "gap"){
-    const ans = [], defs = []; let k = 0;
-    const html = esc(q.text).replace(/\{\{(.+?)\}\}/g, (m, g) => { const [a, d] = g.split("::"); ans.push(a.split("|")); defs.push(d || ""); k++;
+    /* {{Antwort|Variante::Erklärung}} = freie Lücke; {{?richtig|falsch|falsch}} = Lücke mit Auswahl (erste Option ist richtig) */
+    const ans = [], defs = []; let k = 0, nSel = 0;
+    const html = esc(q.text).replace(/\{\{(.+?)\}\}/g, (m, g) => { const [a, d] = g.split("::"); defs.push(d || ""); k++;
+      if (a.startsWith("?")){ const o = a.slice(1).split("|"); ans.push([o[0]]); nSel++;
+        return `<span class="gn">(${k})</span><select data-k="${k-1}" aria-label="Lücke ${k}"><option value="">…</option>${shuffle(o).map(x => `<option>${x}</option>`).join("")}</select>`; }
+      ans.push(a.split("|"));
       return `<span class="gn">(${k})</span><input type="text" data-k="${k-1}" size="${Math.max(10, a.split("|")[0].length + 2)}" autocomplete="off" spellcheck="false" aria-label="Lücke ${k}">`; });
-    ctl.el.innerHTML = head + `<p class="qtext">${esc(q.q)}</p><p class="hint">Ohne Wörtersammlung, wie an der Prüfung. Gesucht sind Fachbegriffe aus den Lernzielen. Grammatische Formen und kleine Tippfehler werden akzeptiert.</p><div class="gaptext">${html}</div>` + checkBtn() + `<div class="out"></div>`;
+    const gh = nSel === k ? "Wähle in jeder Lücke das passende Wort." : nSel ? "Lücken mit Auswahl: das passende Wort wählen. Freie Lücken: den Fachbegriff eintippen, kleine Tippfehler werden akzeptiert." : (D.meta.gapHint || "Ohne Wörtersammlung, wie an der Prüfung. Gesucht sind Fachbegriffe aus den Lernzielen. Grammatische Formen und kleine Tippfehler werden akzeptiert.");
+    ctl.el.innerHTML = head + `<p class="qtext">${esc(q.q)}</p><p class="hint">${gh}</p><div class="gaptext">${html}</div>` + checkBtn() + `<div class="out"></div>`;
     ctl.check = () => { if (ctl.final) return; let right = 0; const res = [];
-      $$("input", ctl.el).forEach(i => { const n = +i.dataset.k, a = ans[n]; const ok = gapOk(i.value, a); if (ok) right++; res.push({n, ok, v:i.value.trim()}); i.classList.add(ok ? "right" : "wrong"); i.disabled = true;
+      $$("input, select", $(".gaptext", ctl.el)).forEach(i => { const n = +i.dataset.k, a = ans[n]; const ok = i.tagName === "SELECT" ? i.value === a[0] : gapOk(i.value, a); if (ok) right++; res.push({n, ok, v:i.value.trim()}); i.classList.add(ok ? "right" : "wrong"); i.disabled = true;
         if (!ok) i.insertAdjacentHTML("afterend", `<span class="solw">${esc(a[0])}</span>`); });
       const s = right / ans.length;
       $(".out", ctl.el).innerHTML = fb(s, `${right} von ${ans.length} Lücken richtig.`) + `<ol class="gapdefs">${res.map(r => `<li class="${r.ok ? "ok" : "no"}"><b>${esc(ans[r.n][0])}</b>${defs[r.n] ? ": " + esc(defs[r.n]) : ""}${!r.ok && r.v ? `<span class="muted"> (deine Antwort: ${esc(r.v)})</span>` : ""}</li>`).join("")}</ol>`;
@@ -485,7 +628,7 @@ P.lz = (m, id) => {
   const quick = $(".quick", m); shuffle(qs.filter(q => q.t !== "open")).slice(0, 3).forEach((q, i) => quick.appendChild(Q(q, {num:i+1, onScore:() => nav("lz" + id)}).el));
 };
 
-P.ueben = (m, id) => { id = +id; const l = lzById(id); if (!l) return P.start(m); const qs = D.questions.filter(q => q.lz === id); const ord = {mc:0, tf:1, match:2, order:3, term:4, gap:5, fill:6, tr:7, open:8};
+P.ueben = (m, id) => { id = +id; const l = lzById(id); if (!l) return P.start(m); const qs = D.questions.filter(q => q.lz === id); const ord = {mc:0, ms:1, tf:2, match:3, order:4, term:5, gap:6, seq:7, fill:8, tr:9, open:10};
   session(m, `Lernziel ${id}: ${l.title}`, qs.slice().sort((a, b) => ord[a.t] - ord[b.t]).map(q => ({q})), `#/lz/${id}`, "lz" + id); };
 
 P.heute = (m) => {
@@ -652,7 +795,7 @@ P.mindmap = (m, focus) => {
 };
 
 /* ---------- Eigene Übung: Themen und Dauer wählen ---------- */
-const EST = {mc:1, tf:2, gap:1.5, match:2, order:2, term:1.5, fill:1, tr:1.5, open:4}, EST_CARD = 0.5;
+const EST = {mc:1, ms:1.5, tf:2, gap:1.5, match:2, order:2, term:1.5, fill:1, tr:1.5, seq:3, open:4}, EST_CARD = 0.5;
 function buildMix(lzs, min, o){
   const qs = D.questions.filter(q => lzs.includes(q.lz) && (o.open || q.t !== "open"));
   const w = q => !S.q[q.id] ? 2 : (1 - S.q[q.id].s) * 3 + (Date.now() - S.q[q.id].t > 864e5 ? 0.5 : 0) + 0.1;
@@ -865,11 +1008,16 @@ P.sichern = (m) => {
 
 
 /* ---------- Gegenlesen ---------- */
-function solHtml(q){
+function solHtml(q){ const f = q.fig ? `<figure class="qfig small">${figHtml(q.fig)}</figure>` : ""; return f + solBody(q); }
+function solBody(q){
+  if (q.t === "ms") return `<ul class="sol-opts">${q.o.map((o, i) => `<li class="${q.a.includes(i) ? "ok" : ""}">${q.a.includes(i) ? "✓ " : "✗ "}${esc(o)}</li>`).join("")}</ul>${q.why ? `<p class="small muted">Erklärung: ${esc(q.why)}</p>` : ""}`;
+  if (q.t === "seq"){ const r = toMrna(q.dna, q.strand), p = translate(r);
+    return `<p class="small">${q.wt ? `Wildtyp: <code>${esc(q.wt)}</code><br>Verändert: ` : ""}<code>${esc(q.dna)}</code> (${q.strand === "cod" ? "codierender Strang" : q.strand === "mrna" ? "mRNA" : "Matrizenstrang 3'→5'"})</p><ul class="sol-opts"><li class="ok">mRNA: ${codons(r).join(" ")}</li><li class="ok">Aminosäuren: ${p.map(aaName).join("–")}</li>${q.typ ? `<li class="ok">Mutation: ${esc([].concat(q.typ)[0])}</li>` : ""}</ul>${q.why ? `<p class="small muted">${esc(q.why)}</p>` : ""}`; }
   if (q.t === "mc") return `<ul class="sol-opts">${q.o.map((o, i) => `<li class="${q.a.includes(i) ? "ok" : ""}">${q.a.includes(i) ? "✓ " : ""}${esc(o)}</li>`).join("")}</ul>${q.why ? `<p class="small muted">Erklärung: ${esc(q.why)}</p>` : ""}`;
   if (q.t === "order") return `<ol class="sol-ord">${q.items.map(i => `<li>${esc(i)}</li>`).join("")}</ol>`;
   if (q.t === "match") return `<table class="tbl">${q.pairs.map(p => `<tr><td>${esc(p[0])}</td><td>${esc(p[1])}</td></tr>`).join("")}</table>`;
-  if (q.t === "gap"){ const defs = []; const t = esc(q.text).replace(/\{\{(.+?)\}\}/g, (m, g) => { const [a0, d] = g.split("::"); const a = a0.split("|"); defs.push([a[0], d || ""]); return `<b>(${defs.length}) ${esc(a[0])}</b>${a.length > 1 ? `<span class="muted small"> (auch: ${a.slice(1).map(esc).join(", ")})</span>` : ""}`; });
+  if (q.t === "gap"){ const defs = []; const t = esc(q.text).replace(/\{\{(.+?)\}\}/g, (m, g) => { const [a0, d] = g.split("::"); const sel = a0.startsWith("?"), a = (sel ? a0.slice(1) : a0).split("|"); defs.push([a[0], d || ""]);
+      return `<b>(${defs.length}) ${esc(a[0])}</b>${a.length > 1 ? `<span class="muted small"> (${sel ? "Auswahl" : "auch"}: ${a.slice(1).map(esc).join(", ")})</span>` : ""}`; });
     return `<p class="gapsol">${t}</p><ol class="small">${defs.map(d => `<li>${esc(d[0])}: ${esc(d[1])}</li>`).join("")}</ol>`; }
   if (q.t === "tf") return `<ul class="sol-opts">${q.items.map(it => `<li class="ok">${it.r ? "R" : "F"}: ${esc(it.s)}${it.why ? `<span class="muted small"> (${esc(it.why)})</span>` : ""}</li>`).join("")}</ul>`;
   if (q.t === "term") return `<table class="tbl">${q.items.map(it => `<tr><td>${esc(it.d)}</td><td><b>${esc(it.a[0])}</b>${it.a.length > 1 ? `<span class="muted small"> (auch: ${it.a.slice(1).map(esc).join(", ")})</span>` : ""}</td></tr>`).join("")}</table>`;
@@ -1058,6 +1206,46 @@ W.prognose = (el) => {
 W.kette = (el, o) => { o = o || {q:"q12a", t:"Ereigniskette zum Sonderbundskrieg", s:"Bringe die Eskalation in die richtige Reihenfolge. Wer die Kette versteht, kann den Sonderbundskrieg erklären."}; const q = D.questions.find(x => x.id === o.q);
   el.innerHTML = `<h3>${esc(o.t)}</h3><p class="wsub">${esc(o.s)}</p>`;
   const c = Q(q, {}); c.el.style.border = "0"; c.el.style.padding = "0"; c.el.style.margin = "0"; el.appendChild(c.el); };
+
+/* Zellteilung Schritt für Schritt (Modell mit 2n = 4) */
+W.phasen = (el, o) => {
+  o = o || {}; let kind = o.kind || "mi", i = 0;
+  const draw = () => { const T = PH_TXT[kind], n = T.length, t = T[i];
+    el.innerHTML = `<h3>${o.t || "Zellteilung Schritt für Schritt"}</h3><p class="wsub">Modellzelle mit 2n = 4: zwei homologe Paare, rot von der Mutter, blau vom Vater. Beim Menschen sind es 46 Chromosomen (23 Paare).</p>
+      ${o.kind ? "" : `<div class="tabs"><button class="${kind === "mi" ? "on" : ""}" data-k="mi">Mitose</button><button class="${kind === "me" ? "on" : ""}" data-k="me">Meiose</button></div>`}
+      <div class="phwrap"><div class="phfig">${PHZ[kind][i]()}</div>
+      <div class="phinfo"><p class="phstep">Schritt ${i + 1} von ${n}</p><h4>${t[0]}</h4><p>${t[1]}</p>
+        <dl class="phcnt"><dt>Chromosomen</dt><dd>${t[2]}</dd><dt>Chromosomensatz</dt><dd>${t[3]}</dd></dl></div></div>
+      <div class="phnav"><button class="btn sec small" data-p ${i ? "" : "disabled"}>◀ Zurück</button><span class="phdots">${T.map((x, k) => `<button type="button" class="${k === i ? "on" : ""}" data-i="${k}" aria-label="${x[0]}" title="${x[0]}"></button>`).join("")}</span><button class="btn small" data-n ${i < n - 1 ? "" : "disabled"}>Weiter ▶</button></div>`;
+    $$("[data-k]", el).forEach(b => b.addEventListener("click", () => { kind = b.dataset.k; i = 0; draw(); }));
+    $$("[data-i]", el).forEach(b => b.addEventListener("click", () => { i = +b.dataset.i; draw(); }));
+    $("[data-p]", el).addEventListener("click", () => { if (i){ i--; draw(); } });
+    $("[data-n]", el).addEventListener("click", () => { if (i < n - 1){ i++; draw(); } }); };
+  draw();
+};
+/* Code-Sonne zum Nachschlagen */
+W.codesonne = (el) => {
+  el.innerHTML = `<h3>Code-Sonne: Codon nachschlagen</h3><p class="wsub">Lies von innen nach aussen: 1. Base, 2. Base, 3. Base des mRNA-Codons, ganz aussen steht die Aminosäure. Gib ein Codon ein, die Sonne zeigt den Weg.</p>
+    <div class="sunrow"><div class="sunwrap" data-sun>${codeSun()}</div><div><label class="small" for="cs-in">mRNA-Codon</label><input id="cs-in" class="plain cs-in" maxlength="3" placeholder="z. B. AUG" autocomplete="off" autocapitalize="characters" spellcheck="false"><div class="cs-out" aria-live="polite"></div></div></div>`;
+  const inp = $("#cs-in", el), out = $(".cs-out", el), sun = $("[data-sun]", el);
+  inp.addEventListener("input", () => { const v = inp.value.toUpperCase().replace(/[^ACGTU]/g, ""); inp.value = v; sun.innerHTML = codeSun(v);
+    if (v.length < 3){ out.innerHTML = ""; return; } const a = codonAA(v);
+    out.innerHTML = /T/.test(v) ? `<p class="pit">In der mRNA steht U statt T. Gelesen als ${v.replace(/T/g, "U")}.</p>` : "";
+    out.innerHTML += a === "*" ? `<p><b>Stoppcodon</b>: Hier endet die Translation.</p>` : `<p><b>${AA[a][1]}</b> (${AA[a][0]})${a === "M" ? ". AUG ist zugleich das Startcodon." : ""}</p>`; });
+};
+/* Übersetzer: DNA → mRNA → Protein */
+W.uebersetzer = (el) => {
+  el.innerHTML = `<h3>Übersetzer: vom Gen zum Protein</h3><p class="wsub">Tippe einen DNA-Matrizenstrang (3' → 5') ein und sieh, welche mRNA und welche Aminosäurekette entstehen. Ändere eine Base und beobachte die Folgen.</p>
+    <label class="small" for="tr-in">DNA-Matrizenstrang 3' → 5'</label><input id="tr-in" class="plain tr-in" value="TACTTCAAACCGATT" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <div class="tr-out" aria-live="polite"></div>`;
+  const inp = $("#tr-in", el), out = $(".tr-out", el);
+  const upd = () => { const v = inp.value.toUpperCase().replace(/[^ACGT]/g, ""); const r = toMrna(v, "tmpl"), p = translate(r);
+    out.innerHTML = `<div class="strand dna"><span class="sl">DNA</span><span class="se">3'</span><code>${codons(v).map(c => `<i>${c}</i>`).join("")}</code><span class="se">5'</span></div>
+      <div class="strand rna"><span class="sl">mRNA</span><span class="se">5'</span><code>${codons(r).map(c => `<i>${c}</i>`).join("")}</code><span class="se">3'</span></div>
+      <div class="strand aa"><span class="sl">Protein</span><span class="se"></span><code>${p.map(a => `<i class="${a === "*" ? "stop" : ""}">${aaName(a)}</i>`).join("")}</code></div>
+      <p class="small muted">${!r.startsWith("AUG") ? "Hinweis: Ein Gen beginnt mit dem Startcodon AUG (auf der DNA: TAC). " : ""}${p[p.length - 1] === "*" ? "" : "Noch kein Stoppcodon erreicht."}</p>`; };
+  inp.addEventListener("input", upd); upd();
+};
 
 /* ---------- Übersicht aller Module ---------- */
 function overview(m){

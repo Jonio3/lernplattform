@@ -7,6 +7,15 @@ window.LOCK = {"salt":"vfqejU2M3MBVSotFHW4wag==","iter":300000,"check":{"iv":"v4
 window.STATS = "lernplattform-bmgv";
 window.MODULES = [
  {
+  "id": "bio-t2",
+  "title": "Biologie",
+  "subject": "Biologie",
+  "subtitle": "2. Biotest: Zellteilung, Molekulare Genetik, Mutationen",
+  "examDate": "2026-12-04",
+  "examLabel": "Test in KW 49 (Datum folgt)",
+  "test": "Neu aufgebaut. Einige Teile fehlen noch, bis die OneNote-Seiten da sind."
+ },
+ {
   "id": "eng-u6",
   "title": "Englisch",
   "subject": "Englisch",

@@ -784,3 +784,99 @@ body.locked main{max-width:none;padding:0}
 .en-why{margin:8px 0 0;font-size:.94rem}
 .en-own{display:inline-block;margin-top:6px;font-size:.88rem}
 .fb .en-sol b,.fb .en-why b{display:inline}
+
+/* ---------- Biologie: dritte Themenfarbe, Abbildungen, Code-Sonne, DNA-Aufgaben, Zellteilung ---------- */
+.th-oc .ziel{border-left-color:var(--oc)} .th-oc .kurz{background:var(--oc-soft)}
+.nav .sub.th-oc a.active{background:var(--oc-soft)} .nav .sub.th-oc .n{color:var(--oc);font-weight:700}
+.qfig{margin:4px 0 12px;max-width:560px}.qfig.small{max-width:380px}
+.qfig svg,.kern svg.fig-svg{width:100%;height:auto;display:block}
+.kern figure.bfig{margin:14px 0;max-width:620px}.kern figure.bfig figcaption{font-size:.85rem;color:var(--muted);margin-top:4px}
+.gaptext select{font:inherit;padding:2px 6px;border:0;border-bottom:2px solid var(--muted);background:var(--surface2);border-radius:4px 4px 0 0;color:var(--ink)}
+.gaptext select.right{border-color:var(--ok);background:var(--ok-soft)} .gaptext select.wrong{border-color:var(--bad);background:var(--bad-soft)}
+/* Stränge */
+.seqbox{margin:6px 0 12px;display:grid;gap:6px}.seqbox p{margin:4px 0 0}
+.strand{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.9rem}
+.strand .sl{min-width:9.5em;color:var(--muted);font-size:.82rem}
+.strand .se{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--muted);font-size:.82rem;min-width:1.4em}
+.strand code{display:flex;flex-wrap:wrap;gap:4px;font-size:1.02rem;letter-spacing:.08em}
+.strand code i{font-style:normal;padding:2px 5px;border-radius:5px;background:var(--surface2);border:1px solid var(--line)}
+.strand.dna code i{background:var(--ind-soft)} .strand.rna code i{background:var(--ch-soft)} .strand.aa code i{background:var(--try-soft);letter-spacing:0}
+.strand.aa code i.stop{background:var(--bad-soft)}
+.seqin{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;max-width:560px}
+.seqin label{min-width:0}
+.seqin label{display:grid;gap:4px;font-size:.88rem;color:var(--muted)}
+.seqin input,.seqin select{font:inherit;font-size:1rem;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.seqin input,.seqin select{width:100%;box-sizing:border-box;min-width:0}
+.seqin input[data-f="mrna"]{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}
+.seqin .right{border-color:var(--ok);background:var(--ok-soft)} .seqin .wrong{border-color:var(--bad);background:var(--bad-soft)}
+.seqsol{margin:8px 0 0;padding-left:1.2em}.seqsol li{margin:4px 0}.seqsol li.ok::marker{color:var(--ok)}.seqsol li.no::marker{color:var(--bad)}
+.fb .seqsol b{display:inline}
+code.cod{display:inline-flex;flex-wrap:wrap;gap:3px;font-size:.95rem}
+code.cod i{font-style:normal;padding:0 4px;border-radius:4px;background:var(--ok-soft)} code.cod i.x{background:var(--bad-soft)}
+.sunhelp{margin:10px 0}.sunhelp summary{cursor:pointer;font-size:.9rem;color:var(--ind)}
+.sunwrap{max-width:420px;margin:8px 0}
+/* Code-Sonne */
+.csun{width:100%;height:auto;display:block;font-family:var(--sans)}
+.csun path{stroke:var(--surface);stroke-width:1}
+.csun .b-U{fill:color-mix(in srgb,#e3a92b 34%,var(--surface))} .csun .b-C{fill:color-mix(in srgb,#3f9a5b 30%,var(--surface))}
+.csun .b-A{fill:color-mix(in srgb,#d0473f 28%,var(--surface))} .csun .b-G{fill:color-mix(in srgb,#3b78b5 30%,var(--surface))}
+.csun .aa{fill:var(--surface2)} .csun .aa.start{fill:var(--ok-soft)} .csun .aa.stop{fill:var(--bad-soft)}
+.csun .hl{fill:var(--train);stroke:var(--ink);stroke-width:1.2}
+.csun text{fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.csun .l1{font-size:15px;font-weight:700}.csun .l2{font-size:12px;font-weight:600}.csun .l3{font-size:7.5px}.csun .l4{font-size:9px}
+.csun .rim{fill:none;stroke:var(--line)}
+.sunrow{display:grid;grid-template-columns:minmax(0,420px) 1fr;gap:20px;align-items:start}
+.cs-in,.tr-in{font-family:ui-monospace,Menlo,Consolas,monospace!important;font-size:1.1rem!important;letter-spacing:.1em;text-transform:uppercase;display:block;margin:4px 0 10px;width:100%;max-width:420px}
+.cs-in{max-width:8em}
+.tr-out{display:grid;gap:8px}
+/* Zellteilung */
+.phz{width:100%;height:auto;display:block}
+.phz .cell{fill:color-mix(in srgb,var(--oc) 10%,var(--surface));stroke:var(--muted);stroke-width:2}
+.phz .nuc{fill:color-mix(in srgb,var(--ind) 7%,var(--surface));stroke:var(--muted);stroke-width:1.5}
+.phz .nuc.dash{fill:none;stroke-dasharray:5 5}
+.phz .ct{stroke-width:5.5;stroke-linecap:round}
+.phz .c-m{stroke:var(--ch)} .phz .c-v{stroke:var(--ind)}
+.phz .chr{fill:none;stroke-width:1.8;opacity:.75}
+.phz .cen{fill:var(--ink)}
+.phz .sp{stroke:var(--muted);stroke-width:1;opacity:.55}
+.phz .ctr rect{fill:var(--muted)}
+.phwrap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
+.phfig{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:8px}
+.phinfo h4{margin:0 0 6px;font-size:1.15rem}.phinfo p{margin:0 0 10px}
+.phstep{font-size:.8rem;color:var(--muted);margin:0 0 2px!important}
+.phcnt{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:.9rem;margin:0;background:var(--surface2);border-radius:8px;padding:8px 12px}
+.phcnt dt{color:var(--muted)} .phcnt dd{margin:0;font-weight:600}
+.phnav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.phdots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.phdots button{width:12px;height:12px;border-radius:50%;border:1px solid var(--muted);background:var(--surface);padding:0;cursor:pointer}
+.phdots button.on{background:var(--ink);border-color:var(--ink)}
+/* eigene Abbildungen im Lernstoff */
+.bsvg text{fill:var(--ink);font-family:var(--sans);font-size:12px}
+.bsvg .lbl{font-size:11px;fill:var(--muted)}
+.bsvg .num circle{fill:var(--ink)} .bsvg .num text{fill:var(--surface);font-weight:700;font-size:11px;text-anchor:middle;dominant-baseline:central}
+.bsvg .ln{stroke:var(--muted);stroke-width:1;fill:none}
+.bsvg .ph{fill:color-mix(in srgb,#e3a92b 45%,var(--surface));stroke:var(--muted)}
+.bsvg .zk{fill:color-mix(in srgb,#3f9a5b 35%,var(--surface));stroke:var(--muted)}
+.bsvg .bA{fill:color-mix(in srgb,#d0473f 40%,var(--surface))} .bsvg .bT{fill:color-mix(in srgb,#3f9a5b 40%,var(--surface))}
+.bsvg .bG{fill:color-mix(in srgb,#3b78b5 40%,var(--surface))} .bsvg .bC{fill:color-mix(in srgb,#e3a92b 45%,var(--surface))}
+.bsvg .base{stroke:var(--muted)} .bsvg .hb{stroke:var(--muted);stroke-dasharray:3 3}
+.bsvg .bb{stroke:var(--muted);stroke-width:2;fill:none}
+.bsvg .c-m{stroke:var(--ch)} .bsvg .c-v{stroke:var(--ind)} .bsvg .ct{stroke-width:9;stroke-linecap:round;fill:none}
+.bsvg .ring1{fill:none;stroke-width:26}
+.bsvg .zz-g1{stroke:color-mix(in srgb,#3f9a5b 55%,var(--surface))} .bsvg .zz-s{stroke:color-mix(in srgb,#3b78b5 55%,var(--surface))}
+.bsvg .zz-g2{stroke:color-mix(in srgb,#e3a92b 60%,var(--surface))} .bsvg .zz-m{stroke:color-mix(in srgb,#d0473f 55%,var(--surface))}
+.bsvg .zz-g0{fill:color-mix(in srgb,var(--muted) 18%,var(--surface));stroke:var(--muted)}
+.kern .links a{word-break:break-word}
+@media (max-width:760px){ .sunrow,.phwrap{grid-template-columns:1fr} .strand .sl{min-width:100%} }
+/* Biologie: Zellkern, RNA, Ribosom, tRNA */
+.bsvg .kern{fill:color-mix(in srgb,var(--ind) 7%,var(--surface))}
+.bsvg .mem{fill:none;stroke:var(--muted);stroke-width:2}
+.bsvg .dna{fill:none;stroke:var(--ind);stroke-width:3;stroke-linecap:round}
+.bsvg .rna{fill:none;stroke:var(--ch);stroke-width:3;stroke-linecap:round}
+.bsvg .enz{fill:color-mix(in srgb,var(--try) 28%,transparent);stroke:var(--try);stroke-width:1}
+.bsvg .rib{fill:color-mix(in srgb,var(--oc) 22%,var(--surface));stroke:var(--muted)}
+.bsvg .nt line{stroke:var(--ch);stroke-width:1.5} .bsvg .nt circle{fill:color-mix(in srgb,#e3a92b 60%,var(--surface));stroke:var(--muted)}
+.bsvg .trna{fill:color-mix(in srgb,var(--ch) 18%,var(--surface));stroke:var(--ch)}
+.bsvg .aa{fill:color-mix(in srgb,#3f9a5b 35%,var(--surface));stroke:var(--muted)}
+.bsvg .aat{font-size:9px;font-weight:700} .bsvg .ac{font-size:10px;font-family:var(--mono,monospace);letter-spacing:1px}
+.bsvg .pb{stroke:var(--ink);stroke-width:2;stroke-dasharray:3 3}
