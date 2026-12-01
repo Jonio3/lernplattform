@@ -354,7 +354,7 @@ function Q(q, opt){
   }
   else if (q.t === "tf"){
     ctl.el.innerHTML = head + `<p class="qtext">${esc(q.q)}</p><p class="hint">${D.meta.tfPenalty === false ? "½ Punkt pro richtiger Antwort." : "+½ Punkt pro richtigem Kreuz, −½ pro falschem, nicht unter 0. Lass leer, was du nicht weisst."}</p>
-      <div class="tf">${q.items.map((it, i) => `<div class="tfrow" data-i="${i}"><span class="tfs">${String.fromCharCode(97 + i)}. ${esc(it.s)}</span><span class="tfb"><button type="button" data-v="r" aria-label="richtig">R</button><button type="button" data-v="f" aria-label="falsch">F</button></span></div>`).join("")}</div>` + checkBtn() + `<div class="out"></div>`;
+      <div class="tf">${shuffle(q.items.map((it, i) => [it, i])).map(([it, i], k) => `<div class="tfrow" data-i="${i}"><span class="tfs">${String.fromCharCode(97 + k)}. ${esc(it.s)}</span><span class="tfb"><button type="button" data-v="r" aria-label="richtig">R</button><button type="button" data-v="f" aria-label="falsch">F</button></span></div>`).join("")}</div>` + checkBtn() + `<div class="out"></div>`;
     const sel = {};
     $$(".tfrow", ctl.el).forEach(row => $$("button", row).forEach(b => b.addEventListener("click", () => { if (ctl.final) return; const i = +row.dataset.i; sel[i] = sel[i] === b.dataset.v ? undefined : b.dataset.v; $$("button", row).forEach(x => x.classList.toggle("on", sel[i] === x.dataset.v)); })));
     ctl.check = () => { if (ctl.final) return; let p = 0; const max = q.items.length * 0.5;
