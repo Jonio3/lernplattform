@@ -7,6 +7,15 @@ window.LOCK = {"salt":"vfqejU2M3MBVSotFHW4wag==","iter":300000,"check":{"iv":"v4
 window.STATS = "lernplattform-bmgv";
 window.MODULES = [
  {
+  "id": "bwl-p3",
+  "title": "BWL",
+  "subject": "BWL",
+  "subtitle": "Prüfung 3: Grundlagen, St. Galler Unternehmensmodell, Strategie",
+  "examDate": "2026-12-08",
+  "examLabel": "Prüfung am 8. Dezember",
+  "test": "Neu aufgebaut aus der Prüfungszusammenfassung und den Folien zu Kapitel 1.1. Format und Umfang der Prüfung sind noch nicht bestätigt."
+ },
+ {
   "id": "bio-t2",
   "title": "Biologie",
   "subject": "Biologie",
