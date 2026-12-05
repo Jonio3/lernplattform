@@ -12,8 +12,7 @@ window.MODULES = [
   "subject": "BWL",
   "subtitle": "Prüfung 3: Grundlagen, St. Galler Unternehmensmodell, Strategie",
   "examDate": "2026-12-08",
-  "examLabel": "Prüfung am 8. Dezember",
-  "test": "Neu aufgebaut aus der Prüfungszusammenfassung und den Folien zu Kapitel 1.1. Format und Umfang der Prüfung sind noch nicht bestätigt."
+  "examLabel": "Prüfung am 8. Dezember"
  },
  {
   "id": "bio-t2",
